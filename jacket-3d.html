@@ -433,7 +433,7 @@ function folds(phi, v) {
   d += sideW * Math.exp(-((v - 2) ** 2) / 30) * 0.16 * Math.sin(v * 1.7 + s * 0.3);       // waist pull wrinkles
   d += sideW * Math.exp(-((v - 15) ** 2) / 18) * 0.22 * Math.sin((v + s * 0.8) * 0.9);     // underarm drag lines
   d += hem * (0.35 * Math.sin(s * 0.45 + 0.7) + 0.15 * Math.sin(s * 1.2));
-  const pad = 1.0 * Math.exp(-((sideW - 1) ** 2) / 0.05) * Math.exp(-((v - 32.5) ** 2) / 9) + 0.5 * Math.exp(-((sideW - 0.85) ** 2) / 0.08) * Math.exp(-((v - 34) ** 2) / 6);
+  const pad = 0.85 * Math.exp(-((sideW - 1) ** 2) / 0.22) * Math.exp(-((v - 32) ** 2) / 14);     // a broad, soft pad, no ridge
   return Math.max(-0.08, d) + pad;                                     // folds stand out from the base, never sink into the body
 }
 function GP(u, v, lift) {
@@ -604,6 +604,10 @@ function sleeveRings(side, SLV) {
   const raw = fA.map(p => mapPoint(D, "front", p[0] - 0.05, p[1] + 0.02, side, 0.05).p)
     .concat(bA.slice(1).map(p => mapPoint(D, "back", p[0] - 0.05, p[1] + 0.02, side, 0.05).p)).filter(q => q.every(Number.isFinite));
   const loop = resampleClosed(raw, NA);
+  for (let pass = 0; pass < 6; pass++) {                                  // round off the corner where front and back armholes meet
+    const prev = loop.map(p => p.slice());
+    for (let i = 0; i < NA; i++) for (let c = 0; c < 3; c++) loop[i][c] = (prev[(i + NA - 1) % NA][c] + 2 * prev[i][c] + prev[(i + 1) % NA][c]) / 4;
+  }
   const cs = [0, 1, 2].map(c => loop.reduce((s, p) => s + p[c], 0) / NA);
   const A = armPath(side), sB = 8, L = SLV.SL - SLV.ch, NL = 54, NK = 14;
   const sOf = y => sB + (y - SLV.ch) * Math.min(1.02, (A.len - sB + 1) / L);
@@ -632,6 +636,8 @@ function sleeveRings(side, SLV) {
         const P = armPath(side).curve.getPointAt(ss / armPath(side).len), dv = [q[0] - P.x, q[1] - P.y, q[2] - P.z], dl = Math.hypot(...dv), need = armR(ss) + 0.5;
         if (dl < need) q = [P.x + dv[0] / dl * need, P.y + dv[1] / dl * need, P.z + dv[2] / dl * need];
       }
+      const zc = Z_(q[1]), ph = Math.atan2(q[0], q[2] - zc), rq = Math.hypot(q[0], q[2] - zc), rb = envR(ph, q[1]) + 0.1;
+      if (k > 0 && rq < rb) q = [rb * Math.sin(ph), q[1], zc + rb * Math.cos(ph)];   // stay outside the jacket body at the underarm
       pts.push(q);
     }
     rings.push({ pts, y: SLV.ch * t });
@@ -729,6 +735,8 @@ const rectPts = (x0, y0, x1, y1) => resample([[x0, y0], [x1, y0], [x1, y1], [x0,
 function addDesign() {
   const G = new THREE.Group(); G.name = "design"; jacket.add(G);
   const o = D.o, F = D.front, Bk = D.back, hemF = D.yHem + D.BD + 0.6;
+  // gold cord along the collar's top edge
+  if (D.collarTop) G.add(cord(D.collarTop.map(p => { const zc = Z_(p[1]), ph = Math.atan2(p[0], p[2] - zc); return [p[0] + Math.sin(ph) * 0.15, p[1] - 0.1, p[2] + Math.cos(ph) * 0.15]; }), 0.16, mats.gold));
   // gold piping down the overlapping front edge
   G.add(cord(onPiece("front", 1, resample([[-o.ext + 0.1, F.fnd + 0.2], [-o.ext + 0.1, hemF - 0.2]], 0.8), 0.25), 0.2, mats.gold));
   // seven braided frogs with pointed outer ends on the wearer's right chest
@@ -822,13 +830,25 @@ function buildJacket() {
   }
   const ring = necks[0].concat(necks[1].slice(1));
   const ch = D.o.collarH, NV = 6, cpos = [], cidx = [], N = ring.length;
+  // A stand collar leans in so its top edge wraps the neck: where the neckline drops low (front) it tilts back,
+  // keeping its height along the surface equal to the collar height.
+  // The top edge is one smooth line: highest at the back, easing lower toward the front.
+  const vBackTop = ring[Math.floor(N / 2)][1] + ch, vFrontTop = ring[0][1] + ch * 0.95;
+  const topRing = [];
   ring.forEach(p => {
-    const cx = 0, cz = Z_(p[1]), dx = p[0] - cx, dz = p[2] - cz, r = Math.hypot(dx, dz);
+    const zc = Z_(p[1]), phi = Math.atan2(p[0], p[2] - zc), rb = Math.hypot(p[0], p[2] - zc);
+    const w = Math.pow((1 + Math.cos(phi)) / 2, 1.6);                       // 1 at the front, 0 at the back
+    const vt = vBackTop + (vFrontTop - vBackTop) * w;
+    const rt = Math.min(rb, envR(phi, vt) + 0.35);
+    const top = [rt * Math.sin(phi), vt, Z_(vt) + rt * Math.cos(phi)];
+    topRing.push(top);
     for (let j = 0; j <= NV; j++) {
-      const t = j / NV, h = ch * t, inward = 0.9 * t;
-      cpos.push(p[0] - dx / r * inward, p[1] + h, p[2] - dz / r * inward);
+      const t = j / NV, bulge = 0.35 * Math.sin(Math.PI * t);               // velvet has body: a soft outward roll
+      const q = [0, 1, 2].map(c => p[c] + (top[c] - p[c]) * t), qc = Z_(q[1]), qphi = Math.atan2(q[0], q[2] - qc);
+      cpos.push(q[0] + Math.sin(qphi) * bulge, q[1], q[2] + Math.cos(qphi) * bulge);
     }
   });
+  D.collarTop = topRing;
   for (let i = 0; i < N - 1; i++) for (let j = 0; j < NV; j++) { const a = i * (NV + 1) + j, b2 = a + NV + 1; cidx.push(a, b2, a + 1, a + 1, b2, b2 + 1); }
   const cg = new THREE.BufferGeometry(); cg.setAttribute("position", new THREE.Float32BufferAttribute(cpos, 3)); cg.setIndex(cidx); cg.computeVertexNormals();
   const collar = new THREE.Mesh(cg, mats.collar); collar.castShadow = true; jacket.add(collar);
