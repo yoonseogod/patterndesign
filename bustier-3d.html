@@ -66,6 +66,12 @@ h1 { font-family: var(--display); font-size: 1.9rem; margin: 0; text-wrap: balan
 .tag.on { background: var(--sel); color: var(--vp-bar); border-color: var(--sel); }
 .tag.ring { font-weight: 500; font-size: 0.7rem; color: var(--fold); border-color: transparent; background: transparent; }
 .piece2d { cursor: pointer; }
+.ref { position: absolute; left: 0; top: 0; max-width: none; pointer-events: none; transform-origin: 0 0; }
+.hint { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); margin: 0; font-size: 0.78rem; color: var(--vp-ink); background: var(--vp-bar); border: 1px solid var(--vp-line); padding: 3px 10px; border-radius: 3px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { font: 500 0.85rem var(--body); padding: 5px 12px; border-radius: 4px; border: 1px solid var(--line); background: var(--chip); color: var(--ink); cursor: pointer; }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.file { font-size: 0.82rem; color: var(--muted); max-width: 100%; }
 
 .lower { display: grid; grid-template-columns: 320px 1fr; gap: 20px; align-items: start; }
 @media (max-width: 900px) { .lower { grid-template-columns: 1fr; } }
@@ -122,9 +128,10 @@ tr.on td { color: var(--accent); font-weight: 500; }
           <button type="button" class="tb" id="tBase" aria-pressed="true">속층</button>
           <button type="button" class="tb" id="tTags" aria-pressed="false">이름</button>
           <button type="button" class="tb" id="tRings" aria-pressed="false">치수선</button>
+          <button type="button" class="tb" id="tPhoto" aria-pressed="false">사진 겹쳐보기</button>
         </div>
       </div>
-      <div class="vp" id="stage"><div class="tags" id="tags"></div></div>
+      <div class="vp" id="stage"><img id="ref" class="ref" src="bustier-reference.jpg" alt="참고 사진" hidden><div class="tags" id="tags"></div><p class="hint" id="refHint" hidden>사진은 앞모습에서만 겹쳐 보여요. 「앞」을 눌러주세요.</p></div>
       <div class="foot"><span>드래그 회전 · 휠/핀치 확대</span><span>형태 확인용 근사 모델 (원단 시뮬레이션 아님)</span></div>
     </div>
   </section>
@@ -141,6 +148,15 @@ tr.on td { color: var(--accent); font-weight: 500; }
       </div>
       <table id="selTable"></table>
       <p class="note">외주름 겉폭 1cm 기준이에요. 재단 반지름 = 완성 반지름 + 시접 1.5cm, 재단 각도 = 펼친 각도 × 3.</p>
+      <div class="row"><button type="button" class="btn" id="resetPiece">이 조각 사진 기준으로 되돌리기</button></div>
+
+      <h2>사진 겹쳐보기</h2>
+      <p class="note">3D 착장창의 「사진 겹쳐보기」를 켜면 앞모습 위에 참고 사진이 겹쳐요. 사진과 어긋난 조각은 위 슬라이더로 맞춰요.</p>
+      <div class="field"><label for="pOp">투명도</label><output id="oPOp"></output><input type="range" id="pOp" min="0.1" max="0.9" step="0.05" value="0.45"></div>
+      <div class="field"><label for="pSc">크기</label><output id="oPSc"></output><input type="range" id="pSc" min="0.7" max="1.3" step="0.01" value="1"></div>
+      <div class="field"><label for="pX">좌우 위치</label><output id="oPX"></output><input type="range" id="pX" min="-8" max="8" step="0.25" value="0"></div>
+      <div class="field"><label for="pY">상하 위치</label><output id="oPY"></output><input type="range" id="pY" min="-8" max="8" step="0.25" value="0"></div>
+      <label class="file" for="pFile">다른 사진으로 바꾸기 <input type="file" id="pFile" accept="image/*"></label>
     </aside>
     <section class="panel">
       <h2>전체 재단표 (광목 2차 가봉용)</h2>
@@ -199,23 +215,24 @@ function S(u, v, off) {
   const o = off + relief(u, v, C);
   return [a * Math.sin(th) + o * nx / nl, v, Z_(v) + b * Math.cos(th) + o * nz / nl];
 }
-const TOP = natural([0, 0.5, 1, 1.5, 2, 3.2], [19, 22.5, 25, 24, 22, 20]);
+const TOP = natural([0, 0.5, 1, 1.5, 2, 3.2], [19, 21.5, 22.5, 21.5, 20.5, 19.5]);
 const topV = u => { const C = circ(18); const t = Math.abs(u) / (C / 2) * 3.2; return TOP(Math.min(3.2, t)); };
 const HEM = -12;
 
-// ---------- pieces ----------
+// ---------- pieces (placed by tracing the reference photo) ----------
 const PIECES = [
   { id: "J", name: "뒤판 세로주름", col: "k", kind: "band", which: "back", layer: 0.15 },
   { id: "I", name: "옆구리 세로주름", col: "k", kind: "band", which: "side", layer: 0.3 },
-  { id: "G", name: "왼 페플럼", col: "k", kind: "fan", cu: -12, cv: 0, R: 16, ang: 100, dir: 232, layer: 0.45, flare: 1 },
-  { id: "H", name: "오른 페플럼", col: "k", kind: "fan", cu: 12, cv: 0, R: 16, ang: 100, dir: 308, layer: 0.5, flare: 1 },
-  { id: "F", name: "아래 흰 부채꼴", col: "w", kind: "fan", cu: 0, cv: -0.5, R: 16, ang: 140, dir: 270, layer: 0.6, flare: 1 },
-  { id: "C", name: "오른컵 검정", col: "k", kind: "fan", cu: 14, cv: 8, R: 14, ang: 64, dir: 122, layer: 0.75, cup: 1 },
-  { id: "B", name: "오른컵 흰색", col: "w", kind: "fan", cu: 0.5, cv: 9, R: 16, ang: 44, dir: 70, layer: 0.9, cup: 1 },
-  { id: "A", name: "왼컵 검정", col: "k", kind: "fan", cu: 0.5, cv: 9, R: 16.5, ang: 96, dir: 138, layer: 1.05, cup: 1 },
-  { id: "D", name: "리본 흰색", col: "w", kind: "fan", cu: 0, cv: 4.5, R: 9, ang: 160, dir: 180, layer: 1.2, bow: 1 },
-  { id: "E", name: "리본 검정", col: "k", kind: "fan", cu: 0, cv: 4.5, R: 9, ang: 130, dir: 0, layer: 1.28, bow: 1 },
+  { id: "G", name: "왼 페플럼", col: "k", kind: "fan", cu: -4, cv: -1, R: 19, ang: 75, dir: 215, layer: 0.45, flare: 1 },
+  { id: "H", name: "오른 페플럼", col: "k", kind: "fan", cu: 4, cv: -1, R: 19, ang: 75, dir: 325, layer: 0.5, flare: 1 },
+  { id: "F", name: "아래 흰 부채꼴", col: "w", kind: "fan", cu: -1.5, cv: -2.2, R: 13.5, ang: 115, dir: 272, layer: 0.65, flare: 1 },
+  { id: "C", name: "오른컵 검정", col: "k", kind: "fan", cu: 2.5, cv: 7.5, R: 15, ang: 44, dir: 26, layer: 0.75, cup: 1 },
+  { id: "B", name: "오른컵 흰색", col: "w", kind: "fan", cu: 1.9, cv: 8.1, R: 14, ang: 62, dir: 76, layer: 0.9, cup: 1 },
+  { id: "A", name: "왼컵 검정", col: "k", kind: "fan", cu: -2, cv: 10.5, R: 17, ang: 100, dir: 142, layer: 1.05, cup: 1 },
+  { id: "D", name: "리본 흰색", col: "w", kind: "fan", cu: -1.9, cv: 4.2, R: 7.5, ang: 170, dir: 180, layer: 1.2, bow: 1 },
+  { id: "E", name: "리본 검정", col: "k", kind: "fan", cu: -1.9, cv: 4.2, R: 7.5, ang: 150, dir: 0, layer: 1.28, bow: 1 },
 ];
+const DEFAULTS = JSON.parse(JSON.stringify(PIECES));
 const ORDER = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"];
 const byId = Object.fromEntries(PIECES.map(p => [p.id, p]));
 
@@ -223,10 +240,11 @@ function fanRmax(p, phi) {
   if (!p.bow) return p.R;
   return p.R * (0.26 + 0.74 * Math.pow(Math.abs(Math.sin(phi)), 0.75));
 }
+// Starting shape before draping: free edges are lifted off the body so gravity can bring them down.
 function fanOffset(p, u, v, phi) {
   let o = p.layer;
-  if (p.flare && v < HEM) { const d = HEM - v; o += 0.3 * d + 0.4 * Math.sin(phi * 9) * Math.min(1, d / 4); }
-  if (p.cup) { const t = topV(u); if (v > t) o += 0.12 * (v - t); }
+  if (p.flare && v < HEM) { const d = HEM - v; o += 0.55 * d; }
+  if (p.cup) { const t = topV(u); if (v > t) o += 0.15 * (v - t); }
   return o;
 }
 function bandRange(p, v) {
@@ -239,76 +257,150 @@ function pleatLift(x) {
   if (x < e) return Math.pow(x / e, 1.35);
   const t = (x - e) / (1 - e); return 1 - t * t * (3 - 2 * t);
 }
+// Baked occlusion: dark just under each fold edge, and where pleats bunch near the fan centre.
+function pleatAO(x, t) {
+  const under = Math.exp(-x / 0.13) + Math.max(0, (x - 0.82) / 0.18) * 0.7;
+  return (1 - 0.5 * Math.min(1, under)) * (0.72 + 0.28 * Math.min(1, t / 0.3));
+}
 const wrinkle = (u, v) => 0.07 * Math.sin(0.83 * u + 1.31 * v) + 0.05 * Math.sin(1.7 * v - 0.6 * u + 1.3);
 
-function gridGeom(nI, nJ, P) {
-  const pos = [], idx = [];
-  for (let i = 0; i <= nI; i++) for (let j = 0; j <= nJ; j++) pos.push(...P(i / nI, j / nJ));
-  for (let i = 0; i < nI; i++) for (let j = 0; j < nJ; j++) {
+// Builds an (nI+1)×(nJ+1) grid. P returns [x, y, z, ao, free].
+function gridData(nI, nJ, P) {
+  const n = (nI + 1) * (nJ + 1), pos = new Float32Array(n * 3), col = new Float32Array(n * 3), free = new Uint8Array(n);
+  let k = 0;
+  for (let i = 0; i <= nI; i++) for (let j = 0; j <= nJ; j++, k++) {
+    const r = P(i / nI, j / nJ);
+    pos[k * 3] = r[0]; pos[k * 3 + 1] = r[1]; pos[k * 3 + 2] = r[2];
+    const a = r[3] === undefined ? 1 : r[3]; col[k * 3] = col[k * 3 + 1] = col[k * 3 + 2] = a;
+    free[k] = r[4] ? 1 : 0;
+  }
+  return { nI, nJ, pos, col, free };
+}
+function geomOf(d) {
+  const idx = [], nJ = d.nJ;
+  for (let i = 0; i < d.nI; i++) for (let j = 0; j < nJ; j++) {
     const a = i * (nJ + 1) + j, b = a + nJ + 1; idx.push(a, b, a + 1, a + 1, b, b + 1);
   }
   const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  g.setAttribute("position", new THREE.BufferAttribute(d.pos, 3));
+  g.setAttribute("color", new THREE.BufferAttribute(d.col, 3));
+  g.setIndex(idx); g.computeVertexNormals();
   return g;
 }
+function gridGeom(nI, nJ, P) { return geomOf(gridData(nI, nJ, P)); }
+
+// Position-based cloth: free vertices fall under gravity, keep their edge lengths (so pleats survive as flutes)
+// and are pushed back outside the body.
+function drape(d, gravity, margin) {
+  const { nI, nJ, pos, free } = d, N = free.length, W = nJ + 1;
+  if (!free.some(f => f)) return;
+  const prev = Float32Array.from(pos), cons = [];
+  const add = (a, b) => {
+    if (!free[a] && !free[b]) return;
+    cons.push(a, b, Math.hypot(pos[a * 3] - pos[b * 3], pos[a * 3 + 1] - pos[b * 3 + 1], pos[a * 3 + 2] - pos[b * 3 + 2]));
+  };
+  for (let i = 0; i <= nI; i++) for (let j = 0; j <= nJ; j++) {
+    const a = i * W + j;
+    if (i < nI) add(a, a + W);
+    if (j < nJ) add(a, a + 1);
+    if (i < nI && j < nJ) { add(a, a + W + 1); add(a + 1, a + W); }
+    if (i + 3 <= nI) add(a, a + 3 * W);           // bending across pleats
+    if (j + 2 <= nJ) add(a, a + 2);               // bending along the radius
+  }
+  for (let step = 0; step < 140; step++) {
+    for (let k = 0; k < N; k++) if (free[k]) {
+      for (let c = 0; c < 3; c++) {
+        const x = pos[k * 3 + c], v = (x - prev[k * 3 + c]) * 0.94;
+        prev[k * 3 + c] = x; pos[k * 3 + c] = x + v - (c === 1 ? gravity : 0);
+      }
+    }
+    for (let it = 0; it < 3; it++) {
+      for (let q = 0; q < cons.length; q += 3) {
+        const a = cons[q], b = cons[q + 1], rest = cons[q + 2];
+        const wa = free[a], wb = free[b], ws = wa + wb;
+        const dx = pos[b * 3] - pos[a * 3], dy = pos[b * 3 + 1] - pos[a * 3 + 1], dz = pos[b * 3 + 2] - pos[a * 3 + 2];
+        const len = Math.hypot(dx, dy, dz) || 1e-6, s = (len - rest) / len / ws;
+        if (wa) { pos[a * 3] += dx * s; pos[a * 3 + 1] += dy * s; pos[a * 3 + 2] += dz * s; }
+        if (wb) { pos[b * 3] -= dx * s; pos[b * 3 + 1] -= dy * s; pos[b * 3 + 2] -= dz * s; }
+      }
+      for (let k = 0; k < N; k++) if (free[k]) {
+        const y = Math.max(-29, Math.min(42, pos[k * 3 + 1]));
+        const a = A_(y) + margin, b = B_(y) + margin, x = pos[k * 3], z = pos[k * 3 + 2] - Z_(y);
+        const e = (x / a) ** 2 + (z / b) ** 2;
+        if (e < 1) { const s = 1 / Math.sqrt(e); pos[k * 3] = x * s; pos[k * 3 + 2] = Z_(y) + z * s; }
+      }
+    }
+  }
+}
+
 const PER = 10, DEPTH = 0.22;
 const fanPleats = p => Math.max(4, Math.round(p.R * p.ang * Math.PI / 180));
 function fanPoint(p, x, t, extra = 0) { // x in pleats across the fan, t radial 0..1
   const a0 = (p.dir - p.ang / 2) * Math.PI / 180, span = p.ang * Math.PI / 180, pleats = fanPleats(p);
   const phi = a0 + span * x / pleats, r = 0.25 + (fanRmax(p, phi) - 0.25) * t;
   const u = p.cu + r * Math.cos(phi), v = p.cv + r * Math.sin(phi);
-  const lift = x >= pleats ? 0 : pleatLift(x - Math.floor(x));
-  return S(u, v, fanOffset(p, u, v, phi) + wrinkle(u, v) * t + DEPTH * lift * (0.35 + 0.65 * t) + extra);
+  const fx = x >= pleats ? 0 : x - Math.floor(x), lift = x >= pleats ? 0 : pleatLift(fx);
+  const P = S(u, v, fanOffset(p, u, v, phi) + wrinkle(u, v) * t + DEPTH * lift * (0.35 + 0.65 * t) + extra);
+  const free = (p.flare && v < HEM - 0.3) || (p.cup && v > topV(u) + 0.6);
+  return [P[0], P[1], P[2], pleatAO(fx, t), free];
 }
 const bandCols = p => Math.max(4, Math.round(bandRange(p, 0)[1] - bandRange(p, 0)[0]));
 function bandPoint(p, sgn, s, t, extra = 0) {
   const r10 = bandRange(p, 10), uu = r10[0] + (r10[1] - r10[0]) * s;
   const v = HEM + (topV(uu) - 0.4 - HEM) * t, r = bandRange(p, v), u = r[0] + (r[1] - r[0]) * s;
-  const x = s * bandCols(p), frac = x - Math.floor(x);
-  const lift = s >= 1 ? 0 : pleatLift(sgn > 0 ? 1 - frac : frac); // pleats fold toward CF on both sides
-  return S(sgn * u, v, p.layer + DEPTH * lift + wrinkle(u, v) * 0.6 + extra);
+  const x = s * bandCols(p), frac = x - Math.floor(x), fx = sgn > 0 ? 1 - frac : frac;
+  const lift = s >= 1 ? 0 : pleatLift(fx); // pleats fold toward CF on both sides
+  const P = S(sgn * u, v, p.layer + DEPTH * lift + wrinkle(u, v) * 0.6 + extra);
+  return [P[0], P[1], P[2], pleatAO(fx, 1) * (0.8 + 0.2 * Math.min(1, t / 0.08))];
 }
 function stitch(pts, col) {
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
   const l = new THREE.Line(g, new THREE.LineDashedMaterial({ color: col === "k" ? 0x55555a : 0xb9b9b3, dashSize: 0.35, gapSize: 0.25 }));
   l.computeLineDistances(); return l;
 }
+// Read a vertex from the draped mesh, nudged out along its normal.
+function vtx(g, k, out) {
+  const P = g.attributes.position, Nn = g.attributes.normal;
+  return [P.getX(k) + Nn.getX(k) * out, P.getY(k) + Nn.getY(k) * out, P.getZ(k) + Nn.getZ(k) * out];
+}
 function buildPiece(p) {
-  const group = new THREE.Group();
+  const group = new THREE.Group(), meta = { geoms: [] };
   if (p.kind === "fan") {
-    const pleats = fanPleats(p);
-    group.add(new THREE.Mesh(gridGeom(pleats * PER, 26, (i, t) => fanPoint(p, i * pleats, t)), mats[p.col]));
-    const pts = []; for (let i = 0; i <= pleats * 6; i++) pts.push(...fanPoint(p, Math.min(i / 6, pleats - 0.001), 1 - 0.6 / p.R, 0.06));
+    const pleats = fanPleats(p), nI = pleats * PER, nJ = 30;
+    const d = gridData(nI, nJ, (i, t) => fanPoint(p, i * pleats, t));
+    drape(d, p.flare ? 0.03 : 0.006, p.layer + 0.6);
+    const g = geomOf(d);
+    group.add(new THREE.Mesh(g, mats[p.col]));
+    meta.geoms.push({ g, nI, nJ });
+    const pts = [], jS = Math.max(0, nJ - Math.round(nJ * 0.6 / p.R));   // topstitch 6mm in from the hem
+    for (let i = 0; i <= nI; i += 2) pts.push(...vtx(g, i * (nJ + 1) + jS, 0.05));
     group.add(stitch(pts, p.col));
   } else {
     const cols = bandCols(p);
     for (const sgn of [-1, 1]) {
-      group.add(new THREE.Mesh(gridGeom(cols * PER, 32, (s, t) => bandPoint(p, sgn, s, t)), mats[p.col]));
-      const pts = []; for (let i = 0; i <= cols * 6; i++) pts.push(...bandPoint(p, sgn, i / (cols * 6), 0.04, 0.06));
+      const nI = cols * PER, nJ = 32, g = gridGeom(nI, nJ, (s, t) => bandPoint(p, sgn, s, t));
+      group.add(new THREE.Mesh(g, mats[p.col]));
+      if (sgn > 0) meta.geoms.push({ g, nI, nJ });
+      const pts = []; for (let i = 0; i <= nI; i += 2) pts.push(...vtx(g, i * (nJ + 1) + 1, 0.05));
       group.add(stitch(pts, p.col));
     }
   }
   group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
+  group.userData = meta;
   return group;
 }
-function outline(p) {
-  const pts = [];
-  if (p.kind === "fan") {
-    const pleats = fanPleats(p), N = 120;
-    pts.push(...fanPoint(p, 0, 0, 0.5));
-    for (let i = 0; i <= N; i++) pts.push(...fanPoint(p, pleats * i / N, 1, 0.5));
-    pts.push(...fanPoint(p, pleats, 0, 0.5), ...fanPoint(p, 0, 0, 0.5));
-  } else {
-    const N = 30;
-    for (let i = 0; i <= N; i++) pts.push(...bandPoint(p, 1, 0, i / N, 0.5));
-    for (let i = N; i >= 0; i--) pts.push(...bandPoint(p, 1, 1, i / N, 0.5));
-    pts.push(...bandPoint(p, 1, 0, 0, 0.5));
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
-  return new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xf5a524 }));
+function outline(p, group) {
+  const { g, nI, nJ } = group.userData.geoms[0], W = nJ + 1, pts = [];
+  for (let j = 0; j <= nJ; j++) pts.push(...vtx(g, j, 0.4));
+  for (let i = 0; i <= nI; i++) pts.push(...vtx(g, i * W + nJ, 0.4));
+  for (let j = nJ; j >= 0; j--) pts.push(...vtx(g, nI * W + j, 0.4));
+  for (let i = nI; i >= 0; i--) pts.push(...vtx(g, i * W, 0.4));
+  const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+  return new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0xf5a524 }));
 }
-function labelPoint(p) {
-  return p.kind === "fan" ? fanPoint(p, fanPleats(p) / 2, p.bow ? 0.55 : 0.6, 1) : bandPoint(p, 1, 0.5, 0.5, 1);
+function labelPoint(p, group) {
+  const { g, nI, nJ } = group.userData.geoms[0];
+  return vtx(g, Math.round(nI / 2) * (nJ + 1) + Math.round(nJ * (p.bow ? 0.55 : 0.6)), 1);
 }
 
 // ---------- cut sizes ----------
@@ -408,11 +500,13 @@ let selected = "A";
 const stage = $("stage");
 let renderer, scene, camera, controls, mats, base, rings, meshes = {}, lines = {};
 const tagEls = {}, ringTags = [];
-const view = { over: true, base: true, tags: false, rings: false };
+const view = { over: true, base: true, tags: false, rings: false, photo: false };
+// Reference photo calibration: the photo's waist centre sits at (550, 625) px of 1101 px, at 26.6 px per cm.
+const REF = { ax: 550 / 1101, ay: 625 / 1144, widthCm: 1101 / 26.6 };
 
 function init() {
   renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.setPixelRatio(Math.min(2, Math.max(1.5, window.devicePixelRatio || 1))); // supersample to smooth fine pleats
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -434,17 +528,21 @@ function init() {
   const rim = new THREE.DirectionalLight(0xffffff, 0.6); rim.position.set(0, 70, -150); scene.add(rim);
 
   mats = {
-    avatar: new THREE.MeshStandardMaterial({ color: 0x6b6e73, roughness: 0.75 }),
+    avatar: new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x6b6e73, roughness: 0.75 }),
     muslin: new THREE.MeshStandardMaterial({ color: 0xe4dccb, roughness: 0.95, side: THREE.DoubleSide }),
     metal: new THREE.MeshStandardMaterial({ color: 0x9a9da3, roughness: 0.3, metalness: 0.9 }),
     zip: new THREE.MeshStandardMaterial({ color: 0x1c1c1e, roughness: 0.5, metalness: 0.3 }),
-    k: new THREE.MeshStandardMaterial({ color: 0x060607, roughness: 0.85, side: THREE.DoubleSide }),
-    w: new THREE.MeshStandardMaterial({ color: 0xe9e7e1, roughness: 0.88, side: THREE.DoubleSide }),
+    k: new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x060607, roughness: 0.85, side: THREE.DoubleSide }),
+    w: new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xe9e7e1, roughness: 0.88, side: THREE.DoubleSide }),
   };
 
   // avatar (dress form)
   const v0 = -30, v1 = 43;
-  const form = new THREE.Mesh(gridGeom(140, 110, (s, t) => { const v = v0 + (v1 - v0) * t; return S((s - 0.5) * circ(v), v, 0); }), mats.avatar);
+  const form = new THREE.Mesh(gridGeom(140, 110, (s, t) => {
+    const v = v0 + (v1 - v0) * t, u = (s - 0.5) * circ(v), above = v - topV(u);
+    const ao = above > 0 ? 1 - 0.45 * Math.exp(-above / 1.2) : (v < HEM ? 1 - 0.35 * Math.exp((v - HEM) / 1.5) : 0.85); // contact shadow at the garment edges
+    return [...S(u, v, 0), ao];
+  }), mats.avatar);
   form.castShadow = form.receiveShadow = true; scene.add(form);
   const capT = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2), mats.avatar);
   capT.scale.set(A_(43), 1.6, B_(43)); capT.position.set(0, 43, Z_(43)); scene.add(capT);
@@ -494,8 +592,8 @@ function rebuild(p) {
   if (meshes[p.id]) { scene.remove(meshes[p.id]); meshes[p.id].traverse(o => o.geometry && o.geometry.dispose()); }
   if (lines[p.id]) { scene.remove(lines[p.id]); lines[p.id].geometry.dispose(); }
   meshes[p.id] = buildPiece(p); scene.add(meshes[p.id]);
-  lines[p.id] = outline(p); scene.add(lines[p.id]);
-  p.tagPos = new THREE.Vector3(...labelPoint(p));
+  lines[p.id] = outline(p, meshes[p.id]); scene.add(lines[p.id]);
+  p.tagPos = new THREE.Vector3(...labelPoint(p, meshes[p.id]));
   updateVisibility();
 }
 function updateVisibility() {
@@ -506,8 +604,8 @@ function updateVisibility() {
   if (base) base.visible = view.base;
   if (rings) rings.visible = view.rings;
 }
-function setView(az) {
-  const d = 250, el = 0.16;
+function setView(az, el = 0.16) {
+  const d = 250;
   camera.position.set(d * Math.sin(az) * Math.cos(el), d * Math.sin(el), d * Math.cos(az) * Math.cos(el));
   camera.lookAt(controls.target);
 }
@@ -529,8 +627,45 @@ function loop() {
   renderer.render(scene, camera);
   PIECES.forEach(p => { tagEls[p.id].classList.toggle("on", p.id === selected); place(tagEls[p.id], p.tagPos, view.over && view.tags); });
   ringTags.forEach(t => place(t.el, t.pos, view.rings));
+  placePhoto();
   requestAnimationFrame(loop);
 }
+
+const ref = $("ref"), w0 = new THREE.Vector3(), w1 = new THREE.Vector3();
+function placePhoto() {
+  if (!view.photo || !ref.naturalWidth) { ref.hidden = true; $("refHint").hidden = true; return; }
+  const az = Math.atan2(camera.position.x, camera.position.z), front = Math.abs(az) < 0.2;
+  ref.hidden = !front; $("refHint").hidden = front;
+  if (!front) return;
+  const zf = Z_(0) + B_(0) + 1.5, H = stage.clientHeight, Wd = stage.clientWidth;
+  w0.set(0, 0, zf).project(camera); w1.set(0, 10, zf).project(camera);
+  const X0 = (w0.x + 1) / 2 * Wd, Y0 = (1 - w0.y) / 2 * H, pxcm = Math.abs((w0.y - w1.y) / 2 * H) / 10;
+  const iw = pxcm * REF.widthCm * parseFloat($("pSc").value), ih = iw * ref.naturalHeight / ref.naturalWidth;
+  ref.style.width = iw + "px"; ref.style.height = ih + "px";
+  ref.style.left = (X0 - REF.ax * iw + parseFloat($("pX").value) * pxcm) + "px";
+  ref.style.top = (Y0 - REF.ay * ih - parseFloat($("pY").value) * pxcm) + "px";
+  ref.style.opacity = $("pOp").value;
+}
+function photoLabels() {
+  $("oPOp").textContent = Math.round($("pOp").value * 100) + "%";
+  $("oPSc").textContent = Math.round($("pSc").value * 100) + "%";
+  $("oPX").textContent = f1(parseFloat($("pX").value)) + " cm";
+  $("oPY").textContent = f1(parseFloat($("pY").value)) + " cm";
+}
+["pOp", "pSc", "pX", "pY"].forEach(id => $(id).addEventListener("input", photoLabels));
+photoLabels();
+$("tPhoto").addEventListener("click", () => {
+  view.photo = !view.photo; $("tPhoto").setAttribute("aria-pressed", view.photo);
+  if (view.photo && camera) setView(0, 0);
+});
+$("pFile").addEventListener("change", e => {
+  const file = e.target.files && e.target.files[0]; if (!file) return;
+  const r = new FileReader(); r.onload = () => { ref.src = r.result; }; r.readAsDataURL(file);
+});
+$("resetPiece").addEventListener("click", () => {
+  const p = byId[selected], d = DEFAULTS.find(q => q.id === selected);
+  Object.assign(p, d); renderSel(); if (scene) rebuild(p);
+});
 
 // ---------- UI ----------
 function select(id) { selected = id; renderChips(); renderSel(); updateVisibility(); }
