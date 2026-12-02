@@ -397,18 +397,26 @@ function rowSpan(poly, y) {
   return [lo, hi];
 }
 const FRONT_SHARE = 0.515;
+// Above the bust line: the shoulder edge maps to the top of the shoulder (where front and back meet),
+// then the reference width blends to the full chest width by the underarm, so the armhole opens below the shoulder point.
+function upperSide(D, piece, y) {
+  const P = piece === "front" ? D.front : D.back, full = piece === "front" ? P.fb : P.bb, ySP = P.SP[1];
+  if (y <= ySP) { const r = rowSpan(P.outline, y)[1]; return isFinite(r) ? r : P.SP[0]; }
+  const t = Math.min(1, (y - ySP) / (D.yBL - ySP)), sm = t * t * (3 - 2 * t);
+  return P.SP[0] * (1 - sm) + full * sm;
+}
 // Map a pattern point to 3D. side = +1 (world x > 0) or −1.
 function mapPoint(D, piece, x, y, side, lift = 0) {
   if (piece === "front") {
     const yy = y < D.yD1 ? y : y < D.yD2 ? D.yD1 : y - D.BD;          // close the bust dart
     const v = yToV(D, yy), C = circ(v);
-    const sideX = yy < D.yBL ? D.front.fb : rowSpan(D.front.outline, y)[1];
+    const sideX = yy < D.yBL ? upperSide(D, "front", y) : rowSpan(D.front.outline, y)[1];
     const frac = x / (isFinite(sideX) ? sideX : D.front.fb);
     const u = side * frac * C / 2 * FRONT_SHARE;
     return { p: GP(u, v, lift + (x < 0 ? (side > 0 ? 0.35 : 0.05) : 0)), v, frac };
   }
   const v = yToV(D, y), C = circ(v), span = rowSpan(D.back.outline, y);
-  const sideX = y < D.yBL ? D.back.bb : span[1];
+  const sideX = y < D.yBL ? upperSide(D, "back", y) : span[1];
   const cb = y < D.yBL ? 0.4 * Math.max(0, y - D.yCBN) / (D.yBL - D.yCBN) : (isFinite(span[0]) ? Math.min(span[0], sideX - 1) : 0);
   const frac = Math.max(0, (x - cb) / (sideX - cb));
   const u = side * (C / 2 - frac * C / 2 * (1 - FRONT_SHARE));
