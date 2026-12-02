@@ -78,7 +78,7 @@ h2 { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; colo
 <div class="wrap">
   <header>
     <h1>재킷 3D 가봉</h1>
-    <p class="sub">재킷 원형으로 제도한 앞판·뒷판·칼라를 마네킹(가슴 84 · 허리 64 · 엉덩이 90cm)에 입힌 모습이에요. 「사진 겹쳐보기」를 켜면 앞에서는 첫 번째 사진, 뒤에서는 두 번째 사진이 위에 겹쳐 보여요.</p>
+    <p class="sub">재킷 원형으로 제도한 앞판·뒷판·칼라·두 장 소매를 마네킹(가슴 84 · 허리 64 · 엉덩이 90cm)에 입힌 모습이에요. 「사진 겹쳐보기」를 켜면 앞에서는 첫 번째 사진, 뒤에서는 두 번째 사진이 위에 겹쳐 보여요.</p>
   </header>
 
   <section class="work">
@@ -106,7 +106,7 @@ h2 { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; colo
         <img id="refB" class="ref" src="jacket-back.png" alt="뒤 참고 사진" hidden>
         <p class="hint" id="refHint" hidden>사진은 앞모습과 뒷모습에서 겹쳐 보여요. 「앞」이나 「뒤」를 눌러주세요.</p>
       </div>
-      <div class="foot"><span>드래그 회전 · 휠/핀치 확대</span><span>소매는 아직 제도 전이라 민소매로 보여요</span></div>
+      <div class="foot"><span>드래그 회전 · 휠/핀치 확대</span><span>마네킹에 팔이 없어서 소매가 빈 채로 늘어져요</span></div>
     </div>
   </section>
 
@@ -135,6 +135,7 @@ h2 { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; colo
       <div class="field"><label for="wEase">허리 여유분</label><output id="o-wEase"></output><input type="range" id="wEase" min="2" max="14" step="0.5" value="8"></div>
       <div class="field"><label for="len">재킷 길이</label><output id="o-len"></output><input type="range" id="len" min="50" max="72" step="0.5" value="62"></div>
       <div class="field"><label for="ext">단추 여밈분</label><output id="o-ext"></output><input type="range" id="ext" min="1.5" max="4" step="0.5" value="2"></div>
+      <div class="field"><label for="sleeveLen">소매 길이</label><output id="o-sleeveLen"></output><input type="range" id="sleeveLen" min="50" max="66" step="0.5" value="58"></div>
       <div class="field"><label for="collarH">칼라 높이</label><output id="o-collarH"></output><input type="range" id="collarH" min="2.5" max="7" step="0.5" value="4.5"></div>
       <p class="note">치수 범위는 3D 마네킹 몸에 맞춰 좁혀 뒀어요. 다른 몸 치수로 제도하려면 재킷 원형 제도 페이지를 써요.</p>
     </section>
@@ -288,15 +289,66 @@ function draft(o) {
     back: { outline: backOutline, dart: backDart, bb, bWaist, bDart, bSideW, bSideH, SP: bSP, SNP: bSNP, cbHL, cbWL, cbBL, side: bSide },
     front: { outline: frontOutline, dart: frontDart, bustDart, BP: BPt, fb, fWaist, fDart, fSideW, fSideH, SP: fSP, SNP: fSNP, fnd },
     collar: { outline: collarOutline, cl, ch },
-    necks: { b: bNeck, f: fNeck },
+    necks: { b: bNeck, f: fNeck }, arms: { b: bArm, f: fArm },
     lens: { bShoulder, fShoulder: fShoulderL, bArm: len(bArm), fArm: len(fArm), sideBack, sideFront, neckLen, bNeck: len(bNeck), fNeck: len(fNeck) },
   };
 }
 
 
 
-const ids = ["bust", "waist", "hip", "bEase", "wEase", "len", "ext", "collarH"];
-const FIXED = { neck: 36, shoulder: 37, backW: 33, frontW: 31, bpi: 17, backLen: 38, hEase: 6, sa: 1 };
+// ---------- two-piece sleeve (top sleeve + under sleeve) ----------
+// x: + toward the back of the arm, y: down from the cap top. Built from a one-piece block whose cap matches the armhole.
+function natS(xs, ys) {
+  const n = xs.length, h = [], M = new Array(n).fill(0), d = [], c = [], r = [];
+  for (let i = 0; i < n - 1; i++) h.push(xs[i + 1] - xs[i]);
+  for (let i = 1; i < n - 1; i++) { d.push(2 * (h[i - 1] + h[i])); c.push(h[i]); r.push(6 * ((ys[i + 1] - ys[i]) / h[i] - (ys[i] - ys[i - 1]) / h[i - 1])); }
+  for (let i = 1; i < d.length; i++) { const m = h[i] / d[i - 1]; d[i] -= m * c[i - 1]; r[i] -= m * r[i - 1]; }
+  for (let i = d.length - 1; i >= 0; i--) M[i + 1] = (r[i] - (i + 1 < d.length ? c[i] * M[i + 2] : 0)) / d[i];
+  return t => {
+    t = Math.min(xs[n - 1], Math.max(xs[0], t));
+    let i = 0; while (i < n - 2 && t > xs[i + 1]) i++;
+    const A = (xs[i + 1] - t) / h[i], B = (t - xs[i]) / h[i];
+    return A * ys[i] + B * ys[i + 1] + ((A * A * A - A) * M[i] + (B * B * B - B) * M[i + 1]) * h[i] * h[i] / 6;
+  };
+}
+function draftSleeve(D, o) {
+  const AHf = D.lens.fArm, AHb = D.lens.bArm, AH = AHf + AHb, EASE = 3;
+  let ch = AH / 3 - 0.5, res;
+  for (let it = 0; it < 30; it++) {
+    const wf = Math.sqrt(Math.max(4, (AHf + 0.4) ** 2 - ch ** 2)), wb = Math.sqrt(Math.max(4, (AHb + 0.9) ** 2 - ch ** 2));
+    const cp = [[-wf, ch], [-0.78 * wf, ch - 1.3], [-0.5 * wf, ch * 0.56], [-0.22 * wf, ch * 0.14], [0.4, 0], [0.28 * wb, ch * 0.1], [0.55 * wb, ch * 0.42], [0.8 * wb, ch * 0.78], [wb, ch]];
+    const capY = natS(cp.map(p => p[0]), cp.map(p => p[1]));
+    let capLen = 0, prev = [-wf, ch];
+    for (let i = 1; i <= 200; i++) { const x = -wf + (wf + wb) * i / 200, p = [x, capY(x)]; capLen += Math.hypot(p[0] - prev[0], p[1] - prev[1]); prev = p; }
+    res = { wf, wb, ch, capY, capLen, ease: capLen - AH, AH };
+    if (Math.abs(res.ease - EASE) < 0.05) break;
+    ch += (EASE - res.ease) * 0.6;
+  }
+  const { wf, wb, ch: CH, capY } = res;
+  const SL = o.sleeveLen, ye = CH + (SL - CH) * 0.47, cw = o.cuff;
+  const fx0 = -wf / 2, Fx = natS([CH, ye, SL], [fx0, fx0 + 1.0, fx0 + 0.2]);
+  const Bx = natS([CH, ye, SL], [wb / 2, wb / 2 + 0.8, fx0 + 0.2 + cw / 2]);
+  const E = natS([CH, ye, SL], [1.2, 0.6, 0]);
+  const fC = Fx(CH), bC = Bx(CH), eC = E(CH), N = 40;
+  const mirror = (x, about) => capY(2 * about - x);
+  // top sleeve: the cap curve carries on 2.5cm past the front seam line and a little past the back one
+  const topCap = [];
+  for (let i = 0; i <= N; i++) { const x = fC - 2.5 + (bC + eC - fC + 2.5) * i / N; topCap.push([x, capY(x)]); }
+  const down = (fx, from) => { const out = []; for (let i = 0; i <= N; i++) { const y = from + (SL - from) * i / N; out.push([fx(y), y]); } return out; };
+  const topBack = down(y => Bx(y) + E(y), CH).map((p, i) => i === 0 ? [p[0], topCap[N][1]] : p);
+  const topFront = down(y => Fx(y) - 2.5, CH).reverse();
+  const top = topCap.concat(topBack.slice(1), [[Fx(SL) - 2.5, SL + 0.4]], topFront.slice(1), [[fC - 2.5, topCap[0][1]]]);
+  // under sleeve: the two underarm strips mirrored inward, bottoming out at the underarm
+  const underCap = [];
+  for (let i = 0; i <= N; i++) { const x = fC + 2.5 + (bC - eC - fC - 2.5) * i / N; underCap.push([x, x < 0 ? mirror(x, fC) : mirror(x, bC)]); }
+  const underBack = down(y => Bx(y) - E(y), underCap[N][1]);
+  const underFront = down(y => Fx(y) + 2.5, underCap[0][1]).reverse();
+  const under = underCap.concat(underBack.slice(1), underFront.slice(1));
+  return { ...res, ch: CH, SL, ye, cw, Fx, Bx, E, top, under, topW: y => Bx(y) + E(y) - Fx(y) + 2.5, underW: y => Bx(y) - E(y) - Fx(y) - 2.5 };
+}
+
+const ids = ["bust", "waist", "hip", "bEase", "wEase", "len", "ext", "collarH", "sleeveLen"];
+const FIXED = { cuff: 25, neck: 36, shoulder: 37, backW: 33, frontW: 31, bpi: 17, backLen: 38, hEase: 6, sa: 1 };
 const opts = () => Object.assign({}, FIXED, Object.fromEntries(ids.map(k => [k, parseFloat($(k).value)])));
 
 
@@ -428,6 +480,9 @@ const JK = {
   front: { W: 397, H: 578, cx: 197, sy: 90, k: 8.05, pw: py => py < 36 ? 40 : py < 90 ? 40 + (py - 36) / 54 * 60 : 104 },
   back: { W: 723, H: 945, cx: 478, sy: 75, k: 14.66, wPos: 263, wNeg: 122 },
 };
+// sleeve areas in each photo: px of the sleeve's +x and −x edges at the top and the cuff, and its y range
+JK.front.sl = { [-1]: { plus: [100, 100], minus: [50, 30], y: [105, 560] }, [1]: { plus: [340, 384], minus: [298, 300], y: [105, 560] } };
+JK.back.sl = { [1]: { plus: [120, 70], minus: [215, 215], y: [110, 880] }, [-1]: { plus: [590, 585], minus: [670, 640], y: [110, 640] } };
 function photoUV(face, rel, v) {
   const c = JK[face], py = c.sy + (31 - v) * c.k;
   const px = face === "front" ? c.cx + rel * c.pw(py) : (rel > 0 ? c.cx - rel * c.wPos : c.cx - rel * c.wNeg);
@@ -479,6 +534,89 @@ function resample(pts, step = 0.5) {
   }
   return out;
 }
+
+// ---------- sleeves in 3D: cap sewn into the armhole, tube sized by the pattern, hanging clear of the hips ----------
+const NA = 64;
+function resampleClosed(pts, n) {
+  const L = [0]; for (let i = 1; i < pts.length; i++) L.push(L[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]));
+  const T = L[L.length - 1], out = [];
+  for (let k = 0; k < n; k++) { const d = T * k / n; let i = 1; while (i < L.length - 1 && L[i] < d) i++;
+    const t = (d - L[i - 1]) / ((L[i] - L[i - 1]) || 1); out.push([0, 1, 2].map(c => pts[i - 1][c] + (pts[i][c] - pts[i - 1][c]) * t)); }
+  return out;
+}
+function sleeveRings(side, SLV) {
+  const fA = D.arms.f.slice().reverse(), bA = D.arms.b;                 // underarm → front → shoulder point → back → underarm
+  const raw = fA.map(p => mapPoint(D, "front", p[0] - 0.05, p[1] + 0.02, side, 0.05).p)
+    .concat(bA.slice(1).map(p => mapPoint(D, "back", p[0] - 0.05, p[1] + 0.02, side, 0.05).p)).filter(q => q.every(Number.isFinite));
+  const loop = resampleClosed(raw, NA);
+  const cs = [0, 1, 2].map(c => loop.reduce((s, p) => s + p[c], 0) / NA);
+  const under = loop[0], vB = under[1] - 2.5, L = SLV.SL - SLV.ch, NL = 44, NK = 12;
+  const centers = [], radii = [];
+  for (let j = 0; j <= NL; j++) {
+    const s = L * j / NL, v = vB - s, y = SLV.ch + s, r = (SLV.Bx(y) - SLV.Fx(y)) * 2 / (2 * Math.PI);
+    const sideX = Math.abs(GP(circ(Math.max(-29, v)) / 4, Math.max(-29, v), 0)[0]);
+    const x = Math.max(Math.abs(cs[0]) + 1.2 + 0.05 * s, sideX + r * 0.95 + 0.8);
+    centers.push([side * x, v, cs[2] + 3.2 * Math.pow(s / L, 1.5)]); radii.push(r);
+  }
+  for (let pass = 0; pass < 6; pass++) for (let j = 1; j < NL; j++) centers[j][0] = (centers[j - 1][0] + 2 * centers[j][0] + centers[j + 1][0]) / 4;
+  const ring = (j, y) => {
+    const c = centers[j], a = centers[Math.max(0, j - 1)], b = centers[Math.min(NL, j + 1)];
+    const T = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
+    const fwd = new THREE.Vector3(0, 0, 1).addScaledVector(T, -T.z).normalize();
+    const out = new THREE.Vector3().crossVectors(T, fwd).normalize(); if (out.x * side < 0) out.negate();
+    const r = radii[j], rx = r * 0.92, rz = r * 1.08, pts = [];
+    for (let i = 0; i < NA; i++) { const al = 2 * Math.PI * i / NA;
+      pts.push([c[0] + (-Math.cos(al) * rx) * out.x + Math.sin(al) * rz * fwd.x, c[1] + (-Math.cos(al) * rx) * out.y + Math.sin(al) * rz * fwd.y, c[2] + (-Math.cos(al) * rx) * out.z + Math.sin(al) * rz * fwd.z]); }
+    return { pts, y };
+  };
+  const rings = [];
+  const bic = ring(0, SLV.ch);
+  for (let k = 0; k < NK; k++) {                                        // sleeve cap: armhole → biceps, with a soft head roll
+    const t = k / NK, sm = t * t * (3 - 2 * t), cc = [0, 1, 2].map(c => cs[c] * (1 - sm) + centers[0][c] * sm), pts = [];
+    for (let i = 0; i < NA; i++) {
+      const al = 2 * Math.PI * i / NA, p = [0, 1, 2].map(c => loop[i][c] * (1 - sm) + bic.pts[i][c] * sm);
+      const n = [p[0] - cc[0], p[1] - cc[1], p[2] - cc[2]], nl = Math.hypot(...n) || 1, puff = 0.7 * Math.sin(Math.PI * t) * (1 - Math.cos(al)) / 2;
+      pts.push(p.map((v, c) => v + n[c] / nl * puff));
+    }
+    rings.push({ pts, y: SLV.ch * t });
+  }
+  for (let j = 0; j <= NL; j++) rings.push(ring(j, SLV.ch + L * j / NL));
+  return rings;
+}
+function sleeveMesh(side, rings, SLV, half) {
+  const pos = [], uv = [], idx = [], i0 = half === "front" ? 0 : NA / 2, n = NA / 2;
+  rings.forEach(rg => {
+    const tt = Math.max(0, Math.min(1, rg.y / SLV.SL)), sp = JK[half].sl[side], c = JK[half];
+    for (let k = 0; k <= n; k++) {
+      const i = (i0 + k) % NA, al = 2 * Math.PI * (i0 + k) / NA; pos.push(...rg.pts[i]);
+      const f = 0.06 + 0.88 * (side > 0 ? (1 + Math.cos(al)) / 2 : (1 - Math.cos(al)) / 2);
+      const plus = sp.plus[0] + (sp.plus[1] - sp.plus[0]) * tt, minus = sp.minus[0] + (sp.minus[1] - sp.minus[0]) * tt;
+      uv.push((plus + (minus - plus) * f) / c.W, 1 - (sp.y[0] + (sp.y[1] - sp.y[0]) * tt) / c.H);
+    }
+  });
+  for (let j = 0; j < rings.length - 1; j++) for (let k = 0; k < n; k++) { const a = j * (n + 1) + k, b = a + n + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+function addSleeves(seams, seamMat, stitchMat) {
+  const SLV = draftSleeve(D, D.o); D.SLV = SLV;
+  for (const side of [-1, 1]) {
+    const rings = sleeveRings(side, SLV);
+    ["front", "back"].forEach(h => { const m = new THREE.Mesh(sleeveMesh(side, rings, SLV, h), mats[h === "front" ? "sleeveF" : "sleeveB"]); m.castShadow = m.receiveShadow = true; jacket.add(m); });
+    const fu = SLV.underW(SLV.ye) / (SLV.underW(SLV.ye) + SLV.topW(SLV.ye));
+    [Math.PI * fu + 0.2, 2 * Math.PI - Math.PI * fu + 0.2].forEach(al => {          // front and back sleeve seams
+      const i = Math.round(al / (2 * Math.PI) * NA) % NA, arr = [];
+      rings.forEach(rg => { const p = rg.pts[i], q = rg.pts[(i + 1) % NA], c = rings[rings.length - 1].pts; arr.push(...p); });
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3)); seams.add(new THREE.Line(g, seamMat));
+    });
+    const last = rings[rings.length - 3].pts, arr = [];
+    for (let i = 0; i <= NA; i++) arr.push(...last[i % NA]);
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3));
+    const l = new THREE.Line(g, stitchMat); l.computeLineDistances(); seams.add(l);
+  }
+}
+
 function buildJacket() {
   if (jacket) { scene.remove(jacket); jacket.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
   D = draft(opts());
@@ -509,6 +647,7 @@ function buildJacket() {
     seams.add(seamLine("back", side, resample([[D.back.cbHL - 0.2, D.yHem - 1.5], [D.back.bSideH, D.yHem - 1.5]], 0.4), stitchMat, 0.15));
   }
   jacket.add(seams);
+  addSleeves(seams, seamMat, stitchMat);
 
   // stand collar following the neckline
   const necks = [];
@@ -544,9 +683,9 @@ function buildJacket() {
 }
 function applyFabric() {
   const photo = view.fabric === "photo";
-  ["front", "back"].forEach(k => {
+  [["front", "front"], ["back", "back"], ["sleeveF", "front"], ["sleeveB", "back"]].forEach(([k, t]) => {
     const m = mats[k];
-    m.map = photo ? mats.tex[k] : null; m.alphaTest = photo ? 0.5 : 0;
+    m.map = photo ? mats.tex[t] : null; m.alphaTest = photo ? 0.5 : 0;
     m.color.copy(photo ? new THREE.Color(0xffffff) : lin(FAB[view.fabric])); m.needsUpdate = true;
   });
   mats.collar.color.copy(lin(photo ? 0x7a1b22 : FAB[view.fabric]));
@@ -583,6 +722,8 @@ function init() {
     front: new THREE.MeshStandardMaterial({ color: FAB.navy, roughness: 0.9, side: THREE.DoubleSide }),
     back: new THREE.MeshStandardMaterial({ color: FAB.navy, roughness: 0.9, side: THREE.DoubleSide }),
     collar: new THREE.MeshStandardMaterial({ color: FAB.navy, roughness: 0.85, side: THREE.DoubleSide }),
+    sleeveF: new THREE.MeshStandardMaterial({ color: FAB.navy, roughness: 0.9, side: THREE.DoubleSide }),
+    sleeveB: new THREE.MeshStandardMaterial({ color: FAB.navy, roughness: 0.9, side: THREE.DoubleSide }),
     button: new THREE.MeshStandardMaterial({ color: 0xb08d4a, roughness: 0.35, metalness: 0.85 }),
   };
   // avatar
@@ -642,7 +783,10 @@ function render2D() {
   const top = -2 - m, bx = m, fxR = bx + bw + gap + fw;
   const mB = p => [bx + p[0], p[1] - top], mF = p => [fxR - (p[0] - fminX), p[1] - top];
   const colY = D.yHem + D.BD + 1 - top + 4 + o.collarH, mC = p => [bx + p[0], colY + p[1]];
-  const vw = fxR + m, vh = colY + 4;
+  const SLV = D.SLV || draftSleeve(D, o);
+  const tMin = Math.min(...SLV.top.map(p => p[0])), tMax = Math.max(...SLV.top.map(p => p[0])), uMin = Math.min(...SLV.under.map(p => p[0])), uMax = Math.max(...SLV.under.map(p => p[0]));
+  const sY = colY + 7, mT = p => [bx - tMin + p[0], sY + p[1]], sx2 = bx + (tMax - tMin) + gap - uMin, mU = p => [sx2 + p[0], sY + p[1]];
+  const vw = Math.max(fxR + m, sx2 + uMax + m), vh = sY + SLV.SL + 3;
   const path = (pts, mp, close = true) => pts.map((p, i) => (i ? "L" : "M") + mp(p).map(g2).join(" ")).join("") + (close ? "Z" : "");
   const pieceSVG = (pts, mp) => `<path d="${path(pts, mp)}" fill="#33353a" stroke="#c9ccd2" stroke-width="0.18" stroke-linejoin="round"/>`;
   const dart = (pts, mp, close) => `<path d="${path(pts, mp, close)}" fill="none" stroke="var(--dart)" stroke-width="0.16"/>`;
@@ -658,8 +802,10 @@ function render2D() {
     ${line(D.yBL, 0, D.front.fb, mF, "BL")}${line(D.yWL + D.BD, 0, D.front.fSideW, mF, "WL")}${line(D.yHL + D.BD, 0, D.front.fSideH, mF, "HL")}
     ${txt([D.front.fb * 0.32, D.yWL + D.BD + 9], mF, "앞판")}${txt([D.front.fb * 0.32, D.yWL + D.BD + 11.2], mF, "2장", 1.3, 400)}
     ${pieceSVG(D.collar.outline, mC)}${txt([D.collar.cl * 0.45, -o.collarH * 0.4], mC, "칼라", 1.6)}
+    ${pieceSVG(SLV.top, mT)}${line(SLV.ye, SLV.Fx(SLV.ye) - 2.5, SLV.Bx(SLV.ye) + SLV.E(SLV.ye), mT, "EL")}${txt([SLV.Fx(SLV.ye) + 5, SLV.ye + 8], mT, "윗소매", 1.8)}
+    ${pieceSVG(SLV.under, mU)}${line(SLV.ye, SLV.Fx(SLV.ye) + 2.5, SLV.Bx(SLV.ye) - SLV.E(SLV.ye), mU, "EL")}${txt([SLV.Fx(SLV.ye) + 6.5, SLV.ye + 8], mU, "아랫소매", 1.8)}
   </svg>`;
-  $("sum2d").innerHTML = `가슴 <strong>${f((D.back.bb - 0.4 + D.front.fb) * 2)}</strong> · 허리 <strong>${f((D.back.bWaist + D.front.fWaist) * 2)}</strong> · 길이 <strong>${f(D.o.len)}</strong> cm`;
+  $("sum2d").innerHTML = `소매산 오그림 <strong>${f(SLV.ease)}</strong> · 가슴 <strong>${f((D.back.bb - 0.4 + D.front.fb) * 2)}</strong> · 허리 <strong>${f((D.back.bWaist + D.front.fWaist) * 2)}</strong> · 길이 <strong>${f(D.o.len)}</strong> cm`;
 }
 
 // ---------- UI ----------
