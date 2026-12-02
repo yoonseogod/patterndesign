@@ -108,7 +108,7 @@ tr.on td { color: var(--accent); font-weight: 500; }
     <div class="pane p2d">
       <div class="bar">
         <b>2D 패턴창</b>
-        <label for="fabricW">원단 폭</label>
+        <label for="fabricW" id="fabricWL">원단 폭</label>
         <select id="fabricW"><option value="110">110cm</option><option value="150" selected>150cm</option></select>
       </div>
       <div class="vp" id="vp2d"></div>
@@ -117,13 +117,17 @@ tr.on td { color: var(--accent); font-weight: 500; }
     <div class="pane p3d">
       <div class="bar">
         <b>3D 착장창</b>
+        <div class="grp" role="group" aria-label="의상">
+          <button type="button" class="tb" data-outfit="bustier" aria-pressed="true">뷔스티에</button>
+          <button type="button" class="tb" data-outfit="jacket" aria-pressed="false">재킷</button>
+        </div>
         <div class="grp">
           <button type="button" class="tb" data-view="0">앞</button>
           <button type="button" class="tb" data-view="0.62">3/4</button>
           <button type="button" class="tb" data-view="1.5708">옆</button>
           <button type="button" class="tb" data-view="3.1416">뒤</button>
         </div>
-        <div class="grp">
+        <div class="grp" id="bustierTools">
           <button type="button" class="tb" id="tOver" aria-pressed="true">겉층</button>
           <button type="button" class="tb" id="tBase" aria-pressed="true">속층</button>
           <button type="button" class="tb" id="tTags" aria-pressed="false">이름</button>
@@ -136,7 +140,29 @@ tr.on td { color: var(--accent); font-weight: 500; }
     </div>
   </section>
 
-  <div class="lower">
+  <div class="lower" id="jkLower" hidden>
+    <aside class="panel">
+      <h2>재킷 사진 맞추기</h2>
+      <p class="note">앞판에는 첫 번째 사진, 뒷판에는 두 번째 사진을 입혔어요. 사진 속 재킷이 몸판에서 어긋나 보이면 아래에서 맞춰요.</p>
+      <div class="field"><label for="jfX">앞판 좌우</label><output id="ojfX"></output><input type="range" id="jfX" min="-6" max="6" step="0.25" value="0"></div>
+      <div class="field"><label for="jfY">앞판 상하</label><output id="ojfY"></output><input type="range" id="jfY" min="-6" max="6" step="0.25" value="0"></div>
+      <div class="field"><label for="jfS">앞판 크기</label><output id="ojfS"></output><input type="range" id="jfS" min="0.8" max="1.2" step="0.01" value="1"></div>
+      <div class="field"><label for="jbX">뒷판 좌우</label><output id="ojbX"></output><input type="range" id="jbX" min="-6" max="6" step="0.25" value="0"></div>
+      <div class="field"><label for="jbY">뒷판 상하</label><output id="ojbY"></output><input type="range" id="jbY" min="-6" max="6" step="0.25" value="0"></div>
+      <div class="field"><label for="jbS">뒷판 크기</label><output id="ojbS"></output><input type="range" id="jbS" min="0.8" max="1.2" step="0.01" value="1"></div>
+    </aside>
+    <section class="panel">
+      <h2>재킷 착장 메모</h2>
+      <ul class="note" style="display:flex;flex-direction:column;gap:6px;padding-left:1.1em;margin:0">
+        <li>사진에서 배경을 지우고 재킷 부분만 몸판 모양에 맞춰 입혔어요. 실제 패턴을 제도한 건 아니에요.</li>
+        <li>두 사진은 찍은 각도가 달라요. 앞판은 평평하게 놓고 찍은 사진, 뒷판은 마네킹을 비스듬히 뒤에서 찍은 사진이라 뒷판은 오른쪽이 좁게 보여요.</li>
+        <li>두 번째 사진에는 뒷목 칼라가 잘려 있어서 뒷목 부분은 비워 뒀어요.</li>
+        <li>소매는 마네킹 팔이 없어서 빈 소매가 몸 옆으로 늘어지게 만들었어요.</li>
+      </ul>
+    </section>
+  </div>
+
+  <div class="lower" id="bsLower">
     <aside class="panel">
       <h2>조각 선택</h2>
       <div class="chips" id="chips"></div>
@@ -209,10 +235,17 @@ function relief(u, v, C) {
   }
   return r;
 }
-function S(u, v, off) {
+// Jacket surface: bridges straight across the cleavage instead of following it, like a real jacket front.
+function reliefJ(u, v, C) {
+  const au = Math.abs(u);
+  if (au >= C / 4) return relief(u, v, C);
+  const sv = v < BP.v ? 4.6 : 7.5, gu = au < BP.u ? 1 : gauss(au - BP.u, 5.2);
+  return 4.3 * gu * gauss(v - BP.v, sv) + 0.6 * gauss(au, 6) * gauss(v + 8, 5);
+}
+function S(u, v, off, rf = 1) {
   const C = circ(v), th = u * 2 * Math.PI / C, a = A_(v), b = B_(v);
   const nx = Math.sin(th) / a, nz = Math.cos(th) / b, nl = Math.hypot(nx, nz);
-  const o = off + relief(u, v, C);
+  const o = off + (rf === "j" ? reliefJ(u, v, C) : relief(u, v, C) * rf);
   return [a * Math.sin(th) + o * nx / nl, v, Z_(v) + b * Math.cos(th) + o * nz / nl];
 }
 const TOP = natural([0, 0.5, 1, 1.5, 2, 3.2], [19, 21.5, 22.5, 21.5, 20.5, 19.5]);
@@ -418,6 +451,7 @@ function cut(p) {
 
 // ---------- 2D pattern window ----------
 function render2D() {
+  if (outfit === "jacket") return render2DJacket();
   const W = parseFloat($("fabricW").value), gap = 2.5, items = [];
   ORDER.forEach(id => {
     const p = byId[id];
@@ -498,7 +532,8 @@ $("fabricW").addEventListener("change", render2D);
 // ---------- 3D scene ----------
 let selected = "A";
 const stage = $("stage");
-let renderer, scene, camera, controls, mats, base, rings, meshes = {}, lines = {};
+let renderer, scene, camera, controls, mats, base, rings, zipGroup, jacket, meshes = {}, lines = {};
+let outfit = "bustier";
 const tagEls = {}, ringTags = [];
 const view = { over: true, base: true, tags: false, rings: false, photo: false };
 // Reference photo calibration: the photo's waist centre sits at (550, 625) px of 1101 px, at 26.6 px per cm.
@@ -565,9 +600,10 @@ function init() {
   }), mats.muslin);
   base.castShadow = base.receiveShadow = true; scene.add(base);
   const zTop = topV(circ(10) / 2) - 0.2;
-  scene.add(new THREE.Mesh(gridGeom(2, 40, (s, t) => { const v = HEM + (zTop - HEM) * t; return S(circ(v) / 2 + (s - 0.5) * 0.9, v, 0.75); }), mats.zip));
+  zipGroup = new THREE.Group(); scene.add(zipGroup);
+  zipGroup.add(new THREE.Mesh(gridGeom(2, 40, (s, t) => { const v = HEM + (zTop - HEM) * t; return S(circ(v) / 2 + (s - 0.5) * 0.9, v, 0.75); }), mats.zip));
   const pull = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.2, 0.35), mats.metal);
-  pull.position.set(...S(circ(zTop - 1.6) / 2, zTop - 1.6, 0.95)); scene.add(pull);
+  pull.position.set(...S(circ(zTop - 1.6) / 2, zTop - 1.6, 0.95)); zipGroup.add(pull);
 
   // measurement rings
   rings = new THREE.Group();
@@ -597,12 +633,15 @@ function rebuild(p) {
   updateVisibility();
 }
 function updateVisibility() {
+  const b = outfit === "bustier";
   PIECES.forEach(p => {
-    if (meshes[p.id]) meshes[p.id].visible = view.over;
-    if (lines[p.id]) lines[p.id].visible = view.over && view.tags && p.id === selected;
+    if (meshes[p.id]) meshes[p.id].visible = b && view.over;
+    if (lines[p.id]) lines[p.id].visible = b && view.over && view.tags && p.id === selected;
   });
-  if (base) base.visible = view.base;
-  if (rings) rings.visible = view.rings;
+  if (base) base.visible = b && view.base;
+  if (zipGroup) zipGroup.visible = b && view.base;
+  if (rings) rings.visible = b && view.rings;
+  if (jacket) jacket.visible = !b;
 }
 function setView(az, el = 0.16) {
   const d = 250;
@@ -625,15 +664,16 @@ function place(el, pos, show) {
 function loop() {
   controls.update();
   renderer.render(scene, camera);
-  PIECES.forEach(p => { tagEls[p.id].classList.toggle("on", p.id === selected); place(tagEls[p.id], p.tagPos, view.over && view.tags); });
-  ringTags.forEach(t => place(t.el, t.pos, view.rings));
+  const bm = outfit === "bustier";
+  PIECES.forEach(p => { tagEls[p.id].classList.toggle("on", p.id === selected); place(tagEls[p.id], p.tagPos, bm && view.over && view.tags); });
+  ringTags.forEach(t => place(t.el, t.pos, bm && view.rings));
   placePhoto();
   requestAnimationFrame(loop);
 }
 
 const ref = $("ref"), w0 = new THREE.Vector3(), w1 = new THREE.Vector3();
 function placePhoto() {
-  if (!view.photo || !ref.naturalWidth) { ref.hidden = true; $("refHint").hidden = true; return; }
+  if (!view.photo || outfit !== "bustier" || !ref.naturalWidth) { ref.hidden = true; $("refHint").hidden = true; return; }
   const az = Math.atan2(camera.position.x, camera.position.z), front = Math.abs(az) < 0.2;
   ref.hidden = !front; $("refHint").hidden = front;
   if (!front) return;
@@ -666,6 +706,124 @@ $("resetPiece").addEventListener("click", () => {
   const p = byId[selected], d = DEFAULTS.find(q => q.id === selected);
   Object.assign(p, d); renderSel(); if (scene) rebuild(p);
 });
+
+// ---------- jacket: photo 1 on the front panel, photo 2 on the back panel ----------
+// Calibration measured on the cut-out photos (px). Shoulder line = 31cm above waist.
+const JK = {
+  front: { W: 397, H: 578, cx: 197, sy: 90, k: 8.05,
+    pw: py => py < 36 ? 40 : py < 90 ? 40 + (py - 36) / 54 * 60 : 104,
+    sl: { [-1]: { plus: [100, 100], minus: [50, 30], y: [105, 560] }, [1]: { plus: [340, 384], minus: [298, 300], y: [105, 560] } } },
+  back: { W: 723, H: 945, cx: 478, sy: 75, k: 14.66, wPos: 263, wNeg: 122, top: 35.3,
+    sl: { [1]: { plus: [120, 70], minus: [215, 215], y: [110, 880] }, [-1]: { plus: [590, 585], minus: [670, 640], y: [110, 640] } } },
+};
+const J_HEM = -28, J_TOP = 41.5;
+const jOff = v => 1.5 + (v < -4 ? 0.05 * (-4 - v) : 0) + (v > 36 ? 0.45 * (v - 36) : 0);
+const jHalf = v => A_(v) + jOff(v);
+const jv = id => parseFloat($(id).value);
+function jUV(face, x, y) {
+  const c = JK[face], sc = face === "front" ? jv("jfS") : jv("jbS");
+  const dx = face === "front" ? jv("jfX") : jv("jbX"), dy = face === "front" ? jv("jfY") : jv("jbY");
+  const rel = Math.max(-1, Math.min(1, x / jHalf(y))), k = c.k * sc;
+  const py = c.sy + (31 - y) * k - dy * c.k;
+  let px;
+  if (face === "front") px = c.cx + rel * c.pw(py) * sc + dx * c.k;
+  else {
+    if (y > c.top) return [0.002, 0.998];                       // photo 2 has no back collar: leave it empty
+    px = (x > 0 ? c.cx - rel * c.wPos * sc : c.cx - rel * c.wNeg * sc) + dx * c.k;
+  }
+  return [px / c.W, 1 - py / c.H];
+}
+function jTorso(face) {
+  const NU = 90, NV = 110, pos = [], uv = [], idx = [];
+  for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) {
+    const v = J_HEM + (J_TOP - J_HEM) * j / NV, C = circ(v), s = i / NU;
+    const u = face === "front" ? (s - 0.5) * C / 2 : C / 4 + s * C / 2;
+    const P = S(u, v, jOff(v), "j"); pos.push(...P); uv.push(...jUV(face, P[0], P[1]));
+  }
+  for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const a = j * (NU + 1) + i, b = a + NU + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  return [pos, uv, idx];
+}
+function jSleeve(sgn, face) {
+  const NA = 36, NT = 70, T0 = -0.04, pos = [], uv = [], idx = [], c = JK[face], spec = c.sl[sgn];
+  for (let j = 0; j <= NT; j++) {
+    const t = T0 + (1 - T0) * j / NT, tt = Math.max(0, t), v = 28.5 - t * 55.5;
+    const sm = tt * tt * (3 - 2 * tt), cxs = sgn * (19.5 + 3.2 * sm), czs = Z_(Math.max(-29, Math.min(42, v))) - 0.4;
+    const dome = t < 0 ? Math.sqrt(Math.max(0.02, 1 - (t / T0) ** 2)) : 1;
+    const rx = (4.7 - 0.6 * tt) * dome, rz = (5.4 - 0.9 * tt) * dome;
+    for (let i = 0; i <= NA; i++) {
+      const al = face === "front" ? Math.PI * i / NA : Math.PI + Math.PI * i / NA;
+      pos.push(cxs + rx * Math.cos(al), v, czs + rz * Math.sin(al));
+      const f = 0.06 + 0.88 * (1 - Math.cos(al)) / 2;               // 0 on the +x side, 1 on the −x side
+      const plus = spec.plus[0] + (spec.plus[1] - spec.plus[0]) * tt, minus = spec.minus[0] + (spec.minus[1] - spec.minus[0]) * tt;
+      const px = plus + (minus - plus) * f, py = spec.y[0] + (spec.y[1] - spec.y[0]) * tt;
+      uv.push(px / c.W, 1 - py / c.H);
+    }
+  }
+  for (let j = 0; j < NT; j++) for (let i = 0; i < NA; i++) { const a = j * (NA + 1) + i, b = a + NA + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  return [pos, uv, idx];
+}
+function jGeom([pos, uv, idx]) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+const jParts = [];
+function buildJacket() {
+  jacket = new THREE.Group(); scene.add(jacket);
+  const loader = new THREE.TextureLoader();
+  ["front", "back"].forEach(face => {
+    const tex = loader.load(face === "front" ? "jacket-front.png" : "jacket-back.png");
+    tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 8;
+    const mat = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.92 });
+    const parts = [["torso", 0], ["sleeve", -1], ["sleeve", 1]];
+    parts.forEach(([kind, sgn]) => {
+      const m = new THREE.Mesh(jGeom(kind === "torso" ? jTorso(face) : jSleeve(sgn, face)), mat);
+      m.castShadow = true; m.receiveShadow = true; jacket.add(m);
+      jParts.push({ m, face, kind, sgn });
+    });
+  });
+}
+function refreshJacketUV() {
+  jParts.forEach(p => {
+    if (p.kind !== "torso") return;
+    const P = p.m.geometry.attributes.position, U = p.m.geometry.attributes.uv;
+    for (let k = 0; k < P.count; k++) { const r = jUV(p.face, P.getX(k), P.getY(k)); U.setXY(k, r[0], r[1]); }
+    U.needsUpdate = true;
+  });
+}
+function jLabels() {
+  [["jfX", " cm"], ["jfY", " cm"], ["jbX", " cm"], ["jbY", " cm"]].forEach(([id, u]) => $("o" + id).textContent = f1(jv(id)) + u);
+  ["jfS", "jbS"].forEach(id => $("o" + id).textContent = Math.round(jv(id) * 100) + "%");
+}
+["jfX", "jfY", "jfS", "jbX", "jbY", "jbS"].forEach(id => $(id).addEventListener("input", () => { jLabels(); if (jacket) refreshJacketUV(); }));
+jLabels();
+function render2DJacket() {
+  const f = JK.front, b = JK.back, fw = f.W / f.k, fh = f.H / f.k, bw = b.W / b.k, bh = b.H / b.k, gap = 8, W = fw + gap + bw, H = Math.max(fh, bh);
+  $("vp2d").innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -12 ${W + 12} ${H + 22}" preserveAspectRatio="xMidYMin meet" role="img" aria-label="재킷 앞판과 뒷판">
+    <defs><pattern id="gr" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="var(--vp-line)" stroke-width="0.12"/></pattern></defs>
+    <rect x="-6" y="-12" width="${W + 12}" height="${H + 22}" fill="url(#gr)"/>
+    <text x="0" y="-4" fill="var(--vp-ink)" font-size="3.4" font-weight="700" font-family="Noto Sans KR, sans-serif">앞판 · 사진 1</text>
+    <image href="jacket-front.png" x="0" y="0" width="${fw}" height="${fh}"/>
+    <text x="${fw + gap}" y="-4" fill="var(--vp-ink)" font-size="3.4" font-weight="700" font-family="Noto Sans KR, sans-serif">뒷판 · 사진 2</text>
+    <image href="jacket-back.png" x="${fw + gap}" y="0" width="${bw}" height="${bh}"/>
+    <text x="0" y="${H + 7}" fill="var(--vp-muted)" font-size="2.4" font-family="IBM Plex Mono, monospace">격자 10cm · 어깨~밑단 약 59cm 기준으로 맞춘 크기</text>
+  </svg>`;
+  $("need").textContent = "앞판과 뒷판 사진을 마네킹 몸판에 입혔어요";
+}
+function setOutfit(o) {
+  outfit = o;
+  document.querySelectorAll("[data-outfit]").forEach(b => b.setAttribute("aria-pressed", b.dataset.outfit === o));
+  const j = o === "jacket";
+  $("bustierTools").hidden = j; $("bsLower").hidden = j; $("jkLower").hidden = !j;
+  $("fabricW").hidden = j; $("fabricWL").hidden = j;
+  document.querySelector(".p2d .foot").querySelectorAll("span:not(#need)").forEach(e => e.hidden = j);
+  if (j && scene && !jacket) buildJacket();
+  if (j && view.photo) { view.photo = false; $("tPhoto").setAttribute("aria-pressed", "false"); }
+  if (scene) { updateVisibility(); setView(j ? 0.5 : 0.42); }
+  render2D();
+}
+document.querySelectorAll("[data-outfit]").forEach(b => b.addEventListener("click", () => setOutfit(b.dataset.outfit)));
 
 // ---------- UI ----------
 function select(id) { selected = id; renderChips(); renderSel(); updateVisibility(); }
