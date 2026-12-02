@@ -131,8 +131,8 @@ h2 { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; colo
       <div class="field"><label for="bust">가슴둘레</label><output id="o-bust"></output><input type="range" id="bust" min="80" max="92" step="0.5" value="84"></div>
       <div class="field"><label for="waist">허리둘레</label><output id="o-waist"></output><input type="range" id="waist" min="60" max="72" step="0.5" value="64"></div>
       <div class="field"><label for="hip">엉덩이둘레</label><output id="o-hip"></output><input type="range" id="hip" min="86" max="98" step="0.5" value="90"></div>
-      <div class="field"><label for="bEase">가슴 여유분</label><output id="o-bEase"></output><input type="range" id="bEase" min="4" max="16" step="0.5" value="10"></div>
-      <div class="field"><label for="wEase">허리 여유분</label><output id="o-wEase"></output><input type="range" id="wEase" min="2" max="14" step="0.5" value="8"></div>
+      <div class="field"><label for="bEase">가슴 여유분</label><output id="o-bEase"></output><input type="range" id="bEase" min="4" max="20" step="0.5" value="12"></div>
+      <div class="field"><label for="wEase">허리 여유분</label><output id="o-wEase"></output><input type="range" id="wEase" min="2" max="18" step="0.5" value="12"></div>
       <div class="field"><label for="len">재킷 길이</label><output id="o-len"></output><input type="range" id="len" min="50" max="72" step="0.5" value="62"></div>
       <div class="field"><label for="ext">단추 여밈분</label><output id="o-ext"></output><input type="range" id="ext" min="1.5" max="4" step="0.5" value="2"></div>
       <div class="field"><label for="sleeveLen">소매 길이</label><output id="o-sleeveLen"></output><input type="range" id="sleeveLen" min="50" max="66" step="0.5" value="58"></div>
@@ -419,8 +419,24 @@ function envR(phi, v) {
   return a * (1 - tj) + b * tj;
 }
 // Garment point over body arc position u at height v, `lift` cm further out.
+const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// Cloth, not skin: soft drag folds falling from the bust and shoulder blades, light pull wrinkles at the waist,
+// a ripple at the hem, and a 1cm shoulder pad that squares the shoulder line.
+function folds(phi, v) {
+  const front = Math.max(0, Math.cos(phi)), back = Math.max(0, -Math.cos(phi)), sideW = Math.abs(Math.sin(phi));
+  const s = phi * 12;                                                  // ≈ arc length around the body in cm
+  const below = sstep(16, 6, v), hem = sstep(-14, -26, v);
+  let d = 0;
+  d += front * below * (0.32 * Math.sin(s * 0.55 + 1.3) + 0.18 * Math.sin(s * 1.1 + v * 0.15));
+  d += back * sstep(24, 12, v) * (0.28 * Math.sin(s * 0.6 + 0.4) + 0.12 * Math.sin(s * 1.3));
+  d += sideW * Math.exp(-((v - 2) ** 2) / 30) * 0.16 * Math.sin(v * 1.7 + s * 0.3);       // waist pull wrinkles
+  d += sideW * Math.exp(-((v - 15) ** 2) / 18) * 0.22 * Math.sin((v + s * 0.8) * 0.9);     // underarm drag lines
+  d += hem * (0.35 * Math.sin(s * 0.45 + 0.7) + 0.15 * Math.sin(s * 1.2));
+  const pad = 1.0 * Math.exp(-((sideW - 1) ** 2) / 0.05) * Math.exp(-((v - 32.5) ** 2) / 9) + 0.5 * Math.exp(-((sideW - 0.85) ** 2) / 0.08) * Math.exp(-((v - 34) ** 2) / 6);
+  return Math.max(-0.08, d) + pad;                                     // folds stand out from the base, never sink into the body
+}
 function GP(u, v, lift) {
-  const b = S(u, v, 0), zc = Z_(v), phi = Math.atan2(b[0], b[2] - zc), r = envR(phi, v) + lift;
+  const b = S(u, v, 0), zc = Z_(v), phi = Math.atan2(b[0], b[2] - zc), r = envR(phi, v) + lift + folds(phi, v);
   return [r * Math.sin(phi), v, zc + r * Math.cos(phi)];
 }
 
@@ -550,23 +566,34 @@ function sleeveRings(side, SLV) {
     .concat(bA.slice(1).map(p => mapPoint(D, "back", p[0] - 0.05, p[1] + 0.02, side, 0.05).p)).filter(q => q.every(Number.isFinite));
   const loop = resampleClosed(raw, NA);
   const cs = [0, 1, 2].map(c => loop.reduce((s, p) => s + p[c], 0) / NA);
-  const under = loop[0], vB = under[1] - 2.5, L = SLV.SL - SLV.ch, NL = 44, NK = 12;
-  const centers = [], radii = [];
+  const under = loop[0], vB = under[1] - 2.5, L = SLV.SL - SLV.ch, NL = 54, NK = 12;
+  const sideAt = v => Math.abs(GP(circ(Math.max(-29, v)) / 4, Math.max(-29, v), 0)[0]);
+  const centers = [], radii = [], flat = [];
   for (let j = 0; j <= NL; j++) {
     const s = L * j / NL, v = vB - s, y = SLV.ch + s, r = (SLV.Bx(y) - SLV.Fx(y)) * 2 / (2 * Math.PI);
-    const sideX = Math.abs(GP(circ(Math.max(-29, v)) / 4, Math.max(-29, v), 0)[0]);
-    const x = Math.max(Math.abs(cs[0]) + 1.2 + 0.05 * s, sideX + r * 0.95 + 0.8);
-    centers.push([side * x, v, cs[2] + 3.2 * Math.pow(s / L, 1.5)]); radii.push(r);
+    const fl = sstep(0, 14, s);                                          // empty sleeve: round at the cap, flat below
+    const restX = sideAt(v) + 0.9 + (1 - fl) * r * 0.6;                    // lies against the jacket side
+    const x = Math.max(restX, (Math.abs(cs[0]) + 1.0) * (1 - fl) + restX * fl);
+    centers.push([side * (x + 0.35 * Math.sin(s * 0.19)), v, cs[2] + 1.2 * Math.sin(s * 0.05) + 1.6 * (s / L)]);
+    radii.push(r); flat.push(fl);
   }
-  for (let pass = 0; pass < 6; pass++) for (let j = 1; j < NL; j++) centers[j][0] = (centers[j - 1][0] + 2 * centers[j][0] + centers[j + 1][0]) / 4;
+  for (let pass = 0; pass < 4; pass++) for (let j = 1; j < NL; j++) centers[j][0] = (centers[j - 1][0] + 2 * centers[j][0] + centers[j + 1][0]) / 4;
+  const sElbow = (SLV.ye - SLV.ch);
   const ring = (j, y) => {
-    const c = centers[j], a = centers[Math.max(0, j - 1)], b = centers[Math.min(NL, j + 1)];
+    const c = centers[j], a = centers[Math.max(0, j - 1)], b = centers[Math.min(NL, j + 1)], s = L * j / NL;
     const T = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
-    const fwd = new THREE.Vector3(0, 0, 1).addScaledVector(T, -T.z).normalize();
+    const tw = 0.22 * Math.sin(s * 0.07 + 0.5) * flat[j];                  // a slight twist as it hangs
+    const fwd = new THREE.Vector3(side * Math.sin(tw), 0, Math.cos(tw)).addScaledVector(T, -T.z).normalize();
     const out = new THREE.Vector3().crossVectors(T, fwd).normalize(); if (out.x * side < 0) out.negate();
-    const r = radii[j], rx = r * 0.92, rz = r * 1.08, pts = [];
-    for (let i = 0; i < NA; i++) { const al = 2 * Math.PI * i / NA;
-      pts.push([c[0] + (-Math.cos(al) * rx) * out.x + Math.sin(al) * rz * fwd.x, c[1] + (-Math.cos(al) * rx) * out.y + Math.sin(al) * rz * fwd.y, c[2] + (-Math.cos(al) * rx) * out.z + Math.sin(al) * rz * fwd.z]); }
+    const r = radii[j], fl = flat[j];
+    const rx = r * 0.92 * (1 - fl) + 0.75 * fl, rz = r * 1.08 * (1 - fl) + (Math.PI * r / 2) * 0.93 * fl, pts = [];
+    const elbow = Math.exp(-((s - sElbow) ** 2) / 30);
+    for (let i = 0; i < NA; i++) {
+      const al = 2 * Math.PI * i / NA;
+      const ripple = fl * (0.45 * Math.sin(s * 0.42 + al * 2 + 0.8) + 0.25 * Math.sin(s * 0.9 + al * 3)) * (0.5 + elbow);
+      const ox = -Math.cos(al) * (rx + ripple * Math.abs(Math.cos(al)) * 0.6), oz = Math.sin(al) * (rz + ripple * 0.35);
+      pts.push([c[0] + ox * out.x + oz * fwd.x, c[1] + ox * out.y + oz * fwd.y + elbow * fl * 0.5 * Math.sin(al * 2), c[2] + ox * out.z + oz * fwd.z]);
+    }
     return { pts, y };
   };
   const rings = [];
