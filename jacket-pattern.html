@@ -1,0 +1,336 @@
+<title>재킷 원형 제도</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: drafting table — measurement controls beside a large gridded pattern sheet; stacks on phones */
+:root {
+  --bg: #eef1f3;
+  --sheet: #fbfcfd;
+  --grid: #d9e2ea;
+  --grid-major: #b7c6d4;
+  --ink: #1c2b3a;
+  --muted: #5d6e7f;
+  --piece: #ffffff;
+  --sa: #dbe7f2;
+  --mark: #c2412d;
+  --accent: #2e5f8a;
+  --line: #cbd5de;
+  --display: "Gowun Batang", "Noto Serif KR", serif;
+  --body: "Noto Sans KR", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121820; --sheet: #18212b; --grid: #223040; --grid-major: #31455a; --ink: #e3ebf2; --muted: #93a5b6;
+  --piece: #1f2b38; --sa: #2a3d52; --mark: #ef7a63; --accent: #7fb2de; --line: #2c3a48; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #121820; --sheet: #18212b; --grid: #223040; --grid-major: #31455a; --ink: #e3ebf2; --muted: #93a5b6;
+  --piece: #1f2b38; --sa: #2a3d52; --mark: #ef7a63; --accent: #7fb2de; --line: #2c3a48; color-scheme: dark }
+
+body { background: var(--bg); color: var(--ink); font-family: var(--body); line-height: 1.55; }
+.wrap { max-width: 1280px; margin: 0 auto; padding-block: 28px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header { display: flex; flex-direction: column; gap: 4px; margin-bottom: 20px; }
+h1 { font-family: var(--display); font-size: 1.9rem; margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+.sub { color: var(--muted); margin: 0; max-width: 68ch; }
+.layout { display: grid; grid-template-columns: 300px 1fr; gap: 20px; align-items: start; }
+@media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+.panel { background: var(--sheet); border: 1px solid var(--line); border-radius: 6px; padding: 18px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.panel h2, .steps h2 { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0; font-weight: 500; }
+.field { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; }
+.field label { font-size: 0.92rem; }
+.field output { font-family: var(--mono); font-size: 0.88rem; font-variant-numeric: tabular-nums; color: var(--accent); }
+.field input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
+input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+th { text-align: left; font-weight: 500; color: var(--muted); font-size: 0.78rem; padding: 4px 0; }
+td { padding: 4px 0; border-bottom: 1px dashed var(--line); }
+td.n, th.n { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+td.warn { color: var(--mark); }
+.right { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.sheet { background: var(--sheet); border: 1px solid var(--line); border-radius: 6px; min-width: 0; }
+.scroll { overflow-x: auto; }
+.sheet svg { display: block; width: 100%; height: auto; min-width: 640px; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.82rem; color: var(--muted); padding: 10px 14px; border-top: 1px solid var(--line); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 14px; height: 10px; border-radius: 2px; display: inline-block; }
+.note { font-size: 0.8rem; color: var(--muted); margin: 0; }
+.steps { background: var(--sheet); border: 1px solid var(--line); border-radius: 6px; padding: 18px 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px 28px; }
+.steps section { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.steps ol, .steps ul { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; max-width: 60ch; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>재킷 원형 제도</h1>
+    <p class="sub">엉덩이를 덮는 길이에 앞중심 단추 여밈, 스탠드 칼라가 달린 슬림 재킷의 앞판·뒷판이에요. 치수를 바꾸면 1cm 격자 위에 바로 다시 그려져요.</p>
+  </header>
+
+  <div class="layout">
+    <aside class="panel">
+      <h2>치수 (cm)</h2>
+      <div class="field"><label for="bust">가슴둘레</label><output id="o-bust"></output><input type="range" id="bust" min="76" max="110" step="0.5" value="84"></div>
+      <div class="field"><label for="waist">허리둘레</label><output id="o-waist"></output><input type="range" id="waist" min="56" max="100" step="0.5" value="64"></div>
+      <div class="field"><label for="hip">엉덩이둘레</label><output id="o-hip"></output><input type="range" id="hip" min="80" max="120" step="0.5" value="90"></div>
+      <div class="field"><label for="neck">목둘레</label><output id="o-neck"></output><input type="range" id="neck" min="30" max="42" step="0.5" value="36"></div>
+      <div class="field"><label for="shoulder">어깨너비</label><output id="o-shoulder"></output><input type="range" id="shoulder" min="32" max="46" step="0.5" value="37"></div>
+      <div class="field"><label for="backW">등너비</label><output id="o-backW"></output><input type="range" id="backW" min="28" max="42" step="0.5" value="33"></div>
+      <div class="field"><label for="frontW">앞품</label><output id="o-frontW"></output><input type="range" id="frontW" min="26" max="40" step="0.5" value="31"></div>
+      <div class="field"><label for="bpi">B.P 간격</label><output id="o-bpi"></output><input type="range" id="bpi" min="14" max="22" step="0.5" value="17"></div>
+      <div class="field"><label for="backLen">등길이 (뒷목점→허리)</label><output id="o-backLen"></output><input type="range" id="backLen" min="34" max="44" step="0.5" value="38"></div>
+      <div class="field"><label for="len">재킷 길이 (뒷목점→밑단)</label><output id="o-len"></output><input type="range" id="len" min="48" max="80" step="0.5" value="62"></div>
+
+      <h2>디자인 · 여유분</h2>
+      <div class="field"><label for="bEase">가슴 여유분</label><output id="o-bEase"></output><input type="range" id="bEase" min="4" max="16" step="0.5" value="10"></div>
+      <div class="field"><label for="wEase">허리 여유분</label><output id="o-wEase"></output><input type="range" id="wEase" min="2" max="14" step="0.5" value="8"></div>
+      <div class="field"><label for="hEase">엉덩이 여유분</label><output id="o-hEase"></output><input type="range" id="hEase" min="2" max="12" step="0.5" value="6"></div>
+      <div class="field"><label for="ext">단추 여밈분</label><output id="o-ext"></output><input type="range" id="ext" min="1.5" max="4" step="0.5" value="2"></div>
+      <div class="field"><label for="collarH">칼라 높이</label><output id="o-collarH"></output><input type="range" id="collarH" min="2.5" max="7" step="0.5" value="4.5"></div>
+      <div class="field"><label for="sa">시접</label><output id="o-sa"></output><input type="range" id="sa" min="0" max="2" step="0.5" value="1"></div>
+      <p class="note">기본값은 드레이핑 마네킹(55 사이즈) 기준 예시예요. 재킷은 안에 옷을 입으니 가슴 여유분을 8~12cm 정도 줘요.</p>
+    </aside>
+
+    <div class="right">
+      <section class="sheet">
+        <div class="scroll"><svg id="svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="재킷 뒷판, 앞판, 칼라 패턴"></svg></div>
+        <div class="legend">
+          <span><i class="sw" style="background:var(--piece);border:1.5px solid var(--ink)"></i>완성선</span>
+          <span><i class="sw" style="background:var(--sa)"></i>시접</span>
+          <span><i class="sw" style="background:var(--mark)"></i>다트 · 맞춤점 · B.P</span>
+          <span>BL 가슴선 · WL 허리선 · HL 엉덩이선</span>
+          <span>격자 1칸 = 1cm</span>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>계산값 · 솔기 길이 확인</h2>
+        <div class="scroll"><table id="calc"></table></div>
+        <p class="note">이어 박는 두 솔기의 길이 차이가 허용 범위를 넘으면 빨간색으로 표시돼요. 어깨는 뒤가 0.5cm 길어야 정상이에요(뒤어깨 오그림분).</p>
+      </section>
+
+      <section class="steps">
+        <section>
+          <h2>조각</h2>
+          <ul>
+            <li><b>뒷판</b>: 2장. 등솔기(뒤중심)가 허리에서 들어가는 곡선이라 골선이 아니에요</li>
+            <li><b>앞판</b>: 2장. 단추 여밈분이 앞중심 밖으로 나와 있어요</li>
+            <li><b>칼라</b>: 골선으로 2장 (겉칼라 · 안칼라)</li>
+            <li>안단과 소매는 아직 없어요. 필요하면 이어서 그려요</li>
+          </ul>
+        </section>
+        <section>
+          <h2>광목 가봉 순서</h2>
+          <ol>
+            <li>앞판 다트(옆 가슴 다트, 허리 다트)와 뒷판 허리 다트를 박아요</li>
+            <li>등솔기를 박고, 어깨는 뒤를 0.5cm 오그려서 앞과 맞춰요</li>
+            <li>옆선을 BL · WL · HL 맞춤점끼리 맞춰 박아요</li>
+            <li>칼라를 목둘레에 달고 앞중심을 핀으로 여며요</li>
+          </ol>
+        </section>
+        <section>
+          <h2>마네킹에서 볼 것</h2>
+          <ul>
+            <li>앞중심과 뒤중심이 바닥과 수직인지</li>
+            <li>가슴 다트 끝이 B.P에서 2~3cm 떨어져 있는지</li>
+            <li>진동(겨드랑이)이 너무 파이거나 끼지 않는지</li>
+            <li>밑단이 앞뒤로 수평인지. 앞이 들리면 앞길이를 늘려요</li>
+          </ul>
+        </section>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const ids = ["bust","waist","hip","neck","shoulder","backW","frontW","bpi","backLen","len","bEase","wEase","hEase","ext","collarH","sa"];
+const f = n => (Math.round(n * 10) / 10).toFixed(1);
+const g2 = n => n.toFixed(2);
+
+// Natural cubic spline x(y) through points sorted by y, sampled as a polyline.
+function splineY(pts, step = 0.4) {
+  const n = pts.length, y = pts.map(p => p[1]), x = pts.map(p => p[0]), h = [], M = new Array(n).fill(0), d = [], c = [], r = [];
+  for (let i = 0; i < n - 1; i++) h.push(y[i + 1] - y[i]);
+  for (let i = 1; i < n - 1; i++) { d.push(2 * (h[i - 1] + h[i])); c.push(h[i]); r.push(6 * ((x[i + 1] - x[i]) / h[i] - (x[i] - x[i - 1]) / h[i - 1])); }
+  for (let i = 1; i < d.length; i++) { const m = h[i] / d[i - 1]; d[i] -= m * c[i - 1]; r[i] -= m * r[i - 1]; }
+  for (let i = d.length - 1; i >= 0; i--) M[i + 1] = (r[i] - (i + 1 < d.length ? c[i] * M[i + 2] : 0)) / d[i];
+  const X = t => { let i = 0; while (i < n - 2 && t > y[i + 1]) i++; const A = (y[i + 1] - t) / h[i], B = (t - y[i]) / h[i];
+    return A * x[i] + B * x[i + 1] + ((A * A * A - A) * M[i] + (B * B * B - B) * M[i + 1]) * h[i] * h[i] / 6; };
+  const out = [], N = Math.max(4, Math.ceil((y[n - 1] - y[0]) / step));
+  for (let k = 0; k <= N; k++) { const t = y[0] + (y[n - 1] - y[0]) * k / N; out.push([X(t), t]); }
+  return out;
+}
+function cubic(p0, c1, c2, p3, N = 24) {
+  const out = [];
+  for (let i = 0; i <= N; i++) { const t = i / N, u = 1 - t;
+    out.push([0, 1].map(j => u * u * u * p0[j] + 3 * u * u * t * c1[j] + 3 * u * t * t * c2[j] + t * t * t * p3[j])); }
+  return out;
+}
+const len = pts => pts.reduce((s, p, i) => i ? s + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0, 0);
+const join = (...parts) => parts.reduce((a, b) => a.concat(a.length ? b.slice(1) : b), []);
+
+// ---------- drafting (cm; x to the side seam, y down from the side-neck-point level) ----------
+function draft(o) {
+  const B = o.bust + o.bEase, W = o.waist + o.wEase, H = o.hip + o.hEase;
+  const yCBN = 2.2, yBL = o.bust / 4 + 1, yWL = yCBN + o.backLen, yHL = yWL + 19, yHem = yCBN + o.len;
+  // ----- back -----
+  const bn = o.neck / 5, bSNP = [bn, 0], bSP = [o.shoulder / 2 + 0.5, 4.5];
+  const bb = B / 4 - 0.5, bwX = o.backW / 2 + 0.7, yMid = (bSP[1] + yBL) / 2 + 1;
+  const cbBL = 0.4, cbWL = 1.6, cbHL = 1.2, cbHem = 1.0;
+  const bWaist = W / 4 - 0.5, bDart = Math.min(3.5, Math.max(1.5, (bb - cbWL - bWaist) * 0.65));
+  const bSideW = cbWL + bWaist + bDart, bSideH = cbHL + H / 4 - 0.5, bSideHem = bSideH + 0.6;
+  const bNeck = cubic([0, yCBN], [bn * 0.55, yCBN], [bn, yCBN * 0.55], bSNP, 16);
+  const bArm = join(cubic(bSP, [bSP[0] - 0.5, bSP[1] + 3.5], [bwX, yMid - 4], [bwX, yMid]), cubic([bwX, yMid], [bwX, yMid + 4.5], [bwX + 2.2, yBL - 0.3], [bb, yBL]));
+  const bSide = splineY([[bb, yBL], [bSideW, yWL], [bSideH, yHL], [bSideHem, yHem]]);
+  const bCB = splineY([[0, yCBN], [cbBL, yBL], [cbWL, yWL], [cbHL, yHL], [cbHem, yHem]]);
+  const bHem = [[bSideHem, yHem], [cbHem, yHem + 0.3]];
+  const backOutline = join(bNeck, [bSNP, bSP], bArm, bSide, bHem, bCB.slice().reverse());
+  const bDx = (cbWL + bSideW - bDart) / 2 + 0.3;
+  const backDart = [[bDx, yBL - 1.5], [bDx - bDart / 2, yWL], [bDx, yHL - 5], [bDx + bDart / 2, yWL]];
+
+  // ----- front (CF at x = 0; buttons extend to −ext) -----
+  const BD = 2.5;                                   // bust dart intake: front is this much longer below the bust
+  const fn = o.neck / 5 - 0.2, fnd = o.neck / 5 + 0.6, fSNP = [fn, -0.6];
+  const bShoulder = Math.hypot(bSP[0] - bSNP[0], bSP[1] - bSNP[1]), fShoulderL = bShoulder - 0.5, ang = 22 * Math.PI / 180;
+  const fSP = [fSNP[0] + fShoulderL * Math.cos(ang), fSNP[1] + fShoulderL * Math.sin(ang)];
+  const fb = B / 4 + 0.5, fwX = o.frontW / 2 + 0.6, fyMid = (fSP[1] + yBL) / 2 + 2;
+  const BPt = [o.bpi / 2, yBL + 3];
+  const fWaist = W / 4 + 0.5, fDart = Math.min(3.5, Math.max(1.5, (fb - fWaist) * 0.55));
+  const fSideW = fWaist + fDart, fSideH = H / 4 + 0.5, fSideHem = fSideH + 0.6;
+  const yD1 = yBL + 4, yD2 = yD1 + BD;
+  const fNeck = cubic([0, fnd], [fn * 0.6, fnd], [fn, fnd * 0.45], fSNP, 16);
+  const fArm = join(cubic(fSP, [fSP[0] - 0.6, fSP[1] + 3], [fwX, fyMid - 3.5], [fwX, fyMid]), cubic([fwX, fyMid], [fwX, fyMid + 3.5], [fwX + 2.6, yBL - 0.2], [fb, yBL]));
+  const sideUp = splineY([[fb, yBL], [fb - 0.15, yD1]], 0.4);
+  const sideLow = splineY([[fb - 0.3, yD2], [fSideW, yWL + BD], [fSideH, yHL + BD], [fSideHem, yHem + BD]]);
+  const fHem = [[fSideHem, yHem + BD], [0, yHem + BD + 0.6], [-o.ext, yHem + BD + 0.6]];
+  const frontOutline = join([[-o.ext, fnd], [0, fnd]], fNeck, [fSNP, fSP], fArm, sideUp, sideLow, fHem, [[-o.ext, yHem + BD + 0.6], [-o.ext, fnd]]);
+  const dTip = [BPt[0] + 2.5, BPt[1] + 0.8];
+  const bustDart = [[fb - 0.15, yD1], dTip, [fb - 0.3, yD2]];
+  const fDx = BPt[0];
+  const frontDart = [[fDx, BPt[1] + 3], [fDx - fDart / 2, yWL + BD], [fDx, yHL + BD - 5], [fDx + fDart / 2, yWL + BD]];
+
+  // ----- stand collar -----
+  const neckLen = len(bNeck) + len(fNeck);
+  const cl = neckLen, ch = o.collarH;
+  const cBottom = cubic([0, 0], [cl * 0.5, 0], [cl * 0.8, -0.3], [cl, -1.5], 30);
+  const cTop = cubic([0, -ch], [cl * 0.5, -ch], [cl * 0.8, -ch - 0.3], [cl - 0.8, -ch - 1.2], 30);
+  const collarOutline = join(cBottom, [[cl, -1.5], [cl + o.ext, -1.6], [cl + o.ext - 0.6, -ch - 1.1], [cl - 0.8, -ch - 1.2]], cTop.slice().reverse(), [[0, -ch], [0, 0]]);
+
+  const sideBack = len(bSide), sideFront = len(sideUp) + len(sideLow);
+  return {
+    o, B, W, H, yCBN, yBL, yWL, yHL, yHem, BD,
+    back: { outline: backOutline, dart: backDart, bb, bWaist, bDart, bSideW, bSideH, SP: bSP, SNP: bSNP, cbHL, cbWL, cbBL, side: bSide },
+    front: { outline: frontOutline, dart: frontDart, bustDart, BP: BPt, fb, fWaist, fDart, fSideW, fSideH, SP: fSP, SNP: fSNP, fnd },
+    collar: { outline: collarOutline, cl, ch },
+    lens: { bShoulder, fShoulder: fShoulderL, bArm: len(bArm), fArm: len(fArm), sideBack, sideFront, neckLen, bNeck: len(bNeck), fNeck: len(fNeck) },
+  };
+}
+
+// ---------- drawing ----------
+function sheet(o, light) {
+  const D = draft(o), sa = o.sa;
+  const c = light ? { ink: "#1c2b3a", muted: "#5d6e7f", piece: "#fff", sa: "#dbe7f2", mark: "#c2412d", accent: "#2e5f8a" }
+                  : { ink: "var(--ink)", muted: "var(--muted)", piece: "var(--piece)", sa: "var(--sa)", mark: "var(--mark)", accent: "var(--accent)" };
+  const m = 3 + sa, gap = 6 + 2 * sa;
+  const backW = Math.max(...D.back.outline.map(p => p[0]));
+  const frontMinX = -o.ext, frontW = Math.max(...D.front.outline.map(p => p[0])) - frontMinX;
+  const topY = -1.5 - m;
+  // back at left (CB on the left), front mirrored at right (CF on the right) so side seams face each other
+  const bx = m, fxRight = bx + backW + gap + frontW;
+  const mapB = p => [bx + p[0], p[1] - topY];
+  const mapF = p => [fxRight - (p[0] - frontMinX), p[1] - topY];
+  const bottom = D.yHem + D.BD + 0.6;
+  const collarY = bottom - topY + 6 + D.collar.ch + 2 * sa;
+  const mapC = p => [bx + p[0], collarY + p[1]];
+  const vw = fxRight + m, vh = collarY + 4 + sa;
+  const P = (pts, map) => pts.map((p, i) => (i ? "L" : "M") + map(p).map(g2).join(" ")).join("") + "Z";
+  const L = (pts, map) => pts.map((p, i) => (i ? "L" : "M") + map(p).map(g2).join(" ")).join("");
+  const piece = (pts, map) => `${sa > 0 ? `<path d="${P(pts, map)}" fill="${c.sa}" stroke="${c.sa}" stroke-width="${sa * 2}" stroke-linejoin="round"/>` : ""}<path d="${P(pts, map)}" fill="${c.piece}" stroke="${c.ink}" stroke-width="0.14" stroke-linejoin="round"/>`;
+  const hline = (y, x0, x1, map, tag) => { const a = map([x0, y]), b = map([x1, y]);
+    return `<line x1="${g2(a[0])}" y1="${g2(a[1])}" x2="${g2(b[0])}" y2="${g2(b[1])}" stroke="${c.muted}" stroke-width="0.07" stroke-dasharray="0.6 0.4"/><text x="${g2(Math.min(a[0], b[0]) + 0.3)}" y="${g2(a[1] - 0.3)}" class="sm">${tag}</text>`; };
+  const notch = (p, map, dir) => { const a = map(p); return `<path d="M${g2(a[0])} ${g2(a[1])}h${dir * 0.9}" stroke="${c.mark}" stroke-width="0.16"/>`; };
+  const grain = (x, y0, y1, map) => { const a = map([x, y0]), b = map([x, y1]);
+    return `<g stroke="${c.accent}" stroke-width="0.12" fill="${c.accent}"><line x1="${g2(a[0])}" y1="${g2(a[1])}" x2="${g2(b[0])}" y2="${g2(b[1])}"/><path d="M${g2(a[0])} ${g2(a[1])}l-0.5 1.4h1zM${g2(b[0])} ${g2(b[1])}l-0.5 -1.4h1z" stroke="none"/></g>`; };
+  const label = (x, y, map, big, small) => { const a = map([x, y]); return `<text x="${g2(a[0])}" y="${g2(a[1])}" text-anchor="middle" class="lg">${big}</text><text x="${g2(a[0])}" y="${g2(a[1] + 1.6)}" text-anchor="middle" class="sm">${small}</text>`; };
+
+  const B = D.back, F = D.front;
+  // side-seam notches: BL, WL, HL on both pieces (front shifted by the bust dart below the bust)
+  const sideX = (pts, y) => { let best = pts[0]; pts.forEach(p => { if (Math.abs(p[1] - y) < Math.abs(best[1] - y)) best = p; }); return best[0]; };
+  const fSidePts = F.outline.filter(p => p[0] > F.fb - 6 && p[1] >= D.yBL - 0.01);
+  let body = `<g>
+    ${piece(B.outline, mapB)}
+    <path d="${L(B.dart, mapB)}Z" fill="none" stroke="${c.mark}" stroke-width="0.14"/>
+    ${hline(D.yBL, 0.4, B.bb, mapB, "BL")}${hline(D.yWL, 1.6, B.bSideW, mapB, "WL")}${hline(D.yHL, B.cbHL, B.bSideH, mapB, "HL")}
+    ${notch([B.bb, D.yBL], mapB, 1)}${notch([B.bSideW, D.yWL], mapB, 1)}${notch([B.bSideH, D.yHL], mapB, 1)}
+    ${grain(B.bb * 0.62, D.yBL + 3, D.yHem - 4, mapB)}
+    ${label(B.bb * 0.38, D.yWL + 9, mapB, "뒷판", "2장 · 등솔기")}
+    <text x="${g2(mapB([0, 20])[0] - 0.6)}" y="${g2(mapB([0, 20])[1])}" class="sm" transform="rotate(-90 ${g2(mapB([0, 20])[0] - 0.6)} ${g2(mapB([0, 20])[1])})" text-anchor="middle">CB 뒤중심</text>
+  </g><g>
+    ${piece(F.outline, mapF)}
+    <path d="${L(F.bustDart, mapF)}" fill="none" stroke="${c.mark}" stroke-width="0.14"/>
+    <path d="${L(F.dart, mapF)}Z" fill="none" stroke="${c.mark}" stroke-width="0.14"/>
+    <line x1="${g2(mapF([0, F.fnd])[0])}" y1="${g2(mapF([0, F.fnd])[1])}" x2="${g2(mapF([0, D.yHem + D.BD + 0.6])[0])}" y2="${g2(mapF([0, D.yHem + D.BD + 0.6])[1])}" stroke="${c.accent}" stroke-width="0.1" stroke-dasharray="1 0.4 0.2 0.4"/>
+    <circle cx="${g2(mapF(F.BP)[0])}" cy="${g2(mapF(F.BP)[1])}" r="0.35" fill="${c.mark}"/><text x="${g2(mapF(F.BP)[0] - 0.6)}" y="${g2(mapF(F.BP)[1] - 0.5)}" class="mk">B.P</text>
+    ${hline(D.yBL, 0, F.fb, mapF, "BL")}${hline(D.yWL + D.BD, 0, F.fSideW, mapF, "WL")}${hline(D.yHL + D.BD, 0, F.fSideH, mapF, "HL")}
+    ${notch([F.fb, D.yBL], mapF, -1)}${notch([sideX(fSidePts, D.yWL + D.BD), D.yWL + D.BD], mapF, -1)}${notch([sideX(fSidePts, D.yHL + D.BD), D.yHL + D.BD], mapF, -1)}
+    ${[0, 1, 2, 3, 4].map(k => { const y = F.fnd + 2 + k * ((D.yHL + D.BD - F.fnd - 4) / 4); const a = mapF([0, y]); return `<circle cx="${g2(a[0])}" cy="${g2(a[1])}" r="0.45" fill="none" stroke="${c.ink}" stroke-width="0.1"/>`; }).join("")}
+    ${grain(F.fb * 0.7, D.yBL + 3, D.yHem - 2, mapF)}
+    ${label(F.fb * 0.3, D.yWL + D.BD + 9, mapF, "앞판", "2장 · 단추 5개")}
+    <text x="${g2(mapF([0, 24])[0] + 0.7)}" y="${g2(mapF([0, 24])[1])}" class="sm" transform="rotate(90 ${g2(mapF([0, 24])[0] + 0.7)} ${g2(mapF([0, 24])[1])})" text-anchor="middle">CF 앞중심</text>
+  </g><g>
+    ${piece(D.collar.outline, mapC)}
+    ${label(D.collar.cl * 0.45, -D.collar.ch * 0.62, mapC, "칼라", "골선 2장 (겉 · 안)")}
+    <text x="${g2(mapC([0, -1])[0] - 0.6)}" y="${g2(mapC([0, -1])[1])}" class="sm" text-anchor="end">CB 골선</text>
+    ${notch([D.lens.bNeck, 0], mapC, 0) }<path d="M${g2(mapC([D.lens.bNeck, 0])[0])} ${g2(mapC([D.lens.bNeck, 0])[1])}v0.9" stroke="${c.mark}" stroke-width="0.16"/>
+    <text x="${g2(mapC([D.lens.bNeck, 0])[0])}" y="${g2(mapC([D.lens.bNeck, 0])[1] + 2)}" class="sm" text-anchor="middle">어깨점</text>
+  </g>`;
+  const style = `<style>.sm{font:0.85px ${light ? "'Noto Sans KR', sans-serif" : "var(--mono)"};fill:${c.muted}}.mk{font:700 0.85px 'Noto Sans KR', sans-serif;fill:${c.mark}}.lg{font:700 1.6px 'Noto Sans KR', sans-serif;fill:${c.ink}}</style>`;
+  return { D, vw, vh, style, body };
+}
+
+function render() {
+  const o = Object.fromEntries(ids.map(k => [k, parseFloat($(k).value)]));
+  ids.forEach(k => $("o-" + k).textContent = f(o[k]) + " cm");
+  const S = sheet(o, false), D = S.D, Ls = D.lens;
+  $("svg").setAttribute("viewBox", `0 0 ${f(S.vw)} ${f(S.vh)}`);
+  $("svg").innerHTML = `
+    <defs>
+      <pattern id="g1" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M1 0H0V1" fill="none" stroke="var(--grid)" stroke-width="0.05"/></pattern>
+      <pattern id="g5" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="url(#g1)"/><path d="M5 0H0V5" fill="none" stroke="var(--grid-major)" stroke-width="0.08"/></pattern>
+    </defs>${S.style}
+    <rect width="${f(S.vw)}" height="${f(S.vh)}" fill="var(--sheet)"/><rect width="${f(S.vw)}" height="${f(S.vh)}" fill="url(#g5)"/>${S.body}`;
+  const dShoulder = Ls.bShoulder - Ls.fShoulder, dSide = Math.abs(Ls.sideBack - Ls.sideFront);
+  const row = (k, v, cls = "") => `<tr><td>${k}</td><td class="n ${cls}">${v}</td></tr>`;
+  $("calc").innerHTML = `
+    <tr><th>패턴 둘레 (반쪽, 다트 제외)</th><th class="n">cm</th></tr>
+    ${row("가슴 (뒤 + 앞)", `${f(D.back.bb - 0.4)} + ${f(D.front.fb)} = ${f(D.back.bb - 0.4 + D.front.fb)}`)}
+    ${row("허리 (뒤 + 앞)", `${f(D.back.bWaist)} + ${f(D.front.fWaist)} = ${f(D.back.bWaist + D.front.fWaist)}`)}
+    ${row("다트 분량 (뒤 / 앞 허리 / 앞 가슴)", `${f(D.back.bDart)} / ${f(D.front.fDart)} / ${f(D.BD)}`)}
+    <tr><th style="padding-top:12px">솔기 길이</th><th class="n" style="padding-top:12px">뒤 / 앞</th></tr>
+    ${row("어깨 (뒤가 0.5 길게)", `${f(Ls.bShoulder)} / ${f(Ls.fShoulder)}`, Math.abs(dShoulder - 0.5) > 0.2 ? "warn" : "")}
+    ${row("옆선 (앞은 가슴 다트를 접은 길이)", `${f(Ls.sideBack)} / ${f(Ls.sideFront)}`, dSide > 0.6 ? "warn" : "")}
+    ${row("진동둘레 (소매 제도에 써요)", `${f(Ls.bArm)} + ${f(Ls.fArm)} = ${f(Ls.bArm + Ls.fArm)}`)}
+    ${row("목둘레 반쪽 = 칼라 길이", `${f(Ls.bNeck)} + ${f(Ls.fNeck)} = ${f(Ls.neckLen)}`)}`;
+}
+
+// 1:1 A4 tiled pages (used to make the printable PDF outside the viewer)
+window.tiledPages = function (o) {
+  o = o || Object.fromEntries(ids.map(k => [k, parseFloat($(k).value)]));
+  const S = sheet(o, true);
+  const pw = 19, ph = 27.7, cols = Math.ceil(S.vw / pw), rows = Math.ceil(S.vh / ph);
+  const pages = [];
+  for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
+    const x0 = q * pw, y0 = r * ph, id = String.fromCharCode(65 + r) + (q + 1);
+    const cross = [[x0, y0], [x0 + pw, y0], [x0, y0 + ph], [x0 + pw, y0 + ph]].map(([x, y]) => `<path d="M${x - 1} ${y}h2M${x} ${y - 1}v2" stroke="#000" stroke-width="0.04"/>`).join("");
+    const test = (r === 0 && q === 0) ? `<g><rect x="${x0 + 12.5}" y="${y0 + 0.4}" width="5" height="5" fill="none" stroke="#000" stroke-width="0.05"/><text x="${x0 + 12.8}" y="${y0 + 3}" style="font:0.6px sans-serif">확인용 5cm</text></g>` : "";
+    pages.push(`<div class="pg"><svg xmlns="http://www.w3.org/2000/svg" width="190mm" height="277mm" viewBox="${x0} ${y0} ${pw} ${ph}">${S.style}
+      <rect x="${x0}" y="${y0}" width="${pw}" height="${ph}" fill="#fff"/>${S.body}
+      <rect x="${x0 + 0.05}" y="${y0 + 0.05}" width="${pw - 0.1}" height="${ph - 0.1}" fill="none" stroke="#999" stroke-width="0.03" stroke-dasharray="0.3 0.3"/>${cross}${test}
+      <text x="${x0 + pw - 0.4}" y="${y0 + 0.9}" text-anchor="end" style="font:700 0.7px sans-serif;fill:#999">${id} (${rows}행 × ${cols}열)</text></svg></div>`);
+  }
+  return { html: pages.join(""), cols, rows };
+};
+
+ids.forEach(k => $(k).addEventListener("input", render));
+render();
+</script>
