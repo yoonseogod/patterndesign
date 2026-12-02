@@ -98,13 +98,14 @@ h2 { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; colo
         </div>
         <div class="grp">
           <button type="button" class="tb" id="tSeam" aria-pressed="true">솔기선</button>
+          <button type="button" class="tb" id="tDesign" aria-pressed="true">디자인 장식</button>
           <button type="button" class="tb" id="tPhoto" aria-pressed="false">사진 겹쳐보기</button>
         </div>
       </div>
       <div class="vp" id="stage">
         <img id="refF" class="ref" src="jacket-front.png" alt="앞 참고 사진" hidden>
         <img id="refB" class="ref" src="jacket-back.png" alt="뒤 참고 사진" hidden>
-        <p class="hint" id="refHint" hidden>사진은 앞모습과 뒷모습에서 겹쳐 보여요. 「앞」이나 「뒤」를 눌러주세요.</p>
+        <p class="hint" id="refHint" hidden>사진은 앞모습과 뒷모습에서만 겹쳐 보여요.</p>
       </div>
       <div class="foot"><span>드래그 회전 · 휠/핀치 확대</span><span>아바타는 팔을 살짝 벌린 A자 자세예요</span></div>
     </div>
@@ -114,7 +115,7 @@ h2 { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; colo
     <section class="panel">
       <h2>원단</h2>
       <div class="chips" id="fabrics">
-        <button type="button" class="chip" data-fab="navy" aria-pressed="true"><i style="background:#232a3b"></i>네이비 울</button>
+        <button type="button" class="chip" data-fab="navy" aria-pressed="true"><i style="background:#232a3b"></i>네이비 울 (낡은 느낌)</button>
         <button type="button" class="chip" data-fab="khaki" aria-pressed="false"><i style="background:#6a5f40"></i>카키 울</button>
         <button type="button" class="chip" data-fab="muslin" aria-pressed="false"><i style="background:#e4dccb"></i>광목 (가봉)</button>
         <button type="button" class="chip" data-fab="photo" aria-pressed="false"><i style="background:linear-gradient(90deg,#232a3b 50%,#6a5f40 50%)"></i>사진 입히기</button>
@@ -508,7 +509,7 @@ function photoUV(face, rel, v) {
 // ---------- 3D ----------
 const stage = $("stage");
 let renderer, scene, camera, controls, mats, jacket, D;
-const view = { seam: true, photo: false, fabric: "navy" };
+const view = { seam: true, photo: false, fabric: "navy", design: true };
 const lin = hex => new THREE.Color(hex).convertSRGBToLinear();   // pick colours in sRGB, as they look on screen
 const FAB = { navy: 0x232a3b, khaki: 0x6a5f40, muslin: 0xe4dccb };
 
@@ -657,7 +658,7 @@ function sleeveMesh(side, rings, SLV, half) {
 function addSleeves(seams, seamMat, stitchMat) {
   const SLV = draftSleeve(D, D.o); D.SLV = SLV;
   for (const side of [-1, 1]) {
-    const rings = sleeveRings(side, SLV);
+    const rings = sleeveRings(side, SLV); (D.rings = D.rings || {})[side] = rings;
     ["front", "back"].forEach(h => { const m = new THREE.Mesh(sleeveMesh(side, rings, SLV, h), mats[h === "front" ? "sleeveF" : "sleeveB"]); m.castShadow = m.receiveShadow = true; jacket.add(m); });
     const fu = SLV.underW(SLV.ye) / (SLV.underW(SLV.ye) + SLV.topW(SLV.ye));
     [Math.PI * fu + 0.2, 2 * Math.PI - Math.PI * fu + 0.2].forEach(al => {          // front and back sleeve seams
@@ -670,6 +671,114 @@ function addSleeves(seams, seamMat, stitchMat) {
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3));
     const l = new THREE.Line(g, stitchMat); l.computeLineDistances(); seams.add(l);
   }
+}
+
+
+// ---------- design details from photo 1, placed in pattern coordinates so they follow the garment ----------
+function canvasTex(w, h, draw) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h);
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+let rnd = 7; const rand = () => (rnd = (rnd * 16807) % 2147483647) / 2147483647;
+function embroideryTex(ground) {        // couched gold work on a dark or red ground
+  rnd = 11;
+  return canvasTex(256, 128, (g, w, h) => {
+    g.fillStyle = ground; g.fillRect(0, 0, w, h);
+    for (let k = 0; k < 70; k++) {
+      const x = rand() * w, y = rand() * h, r = 6 + rand() * 16;
+      g.strokeStyle = `rgba(${200 + rand() * 40 | 0},${160 + rand() * 40 | 0},${80 + rand() * 40 | 0},${0.6 + rand() * 0.4})`;
+      g.lineWidth = 1.5 + rand() * 2.5; g.beginPath();
+      for (let a = 0; a < 6.3; a += 0.5) g.lineTo(x + Math.cos(a * 1.7) * r * (0.5 + rand() * 0.5), y + Math.sin(a) * r * 0.6);
+      g.stroke();
+    }
+    for (let k = 0; k < 260; k++) { g.fillStyle = `rgba(240,210,140,${rand() * 0.8})`; g.fillRect(rand() * w, rand() * h, 2, 2); }
+  });
+}
+function wornWoolTex() {                // navy wool with faded, rubbed patches like photo 1
+  rnd = 5;
+  return canvasTex(512, 512, (g, w, h) => {
+    g.fillStyle = "#232a3b"; g.fillRect(0, 0, w, h);
+    for (let k = 0; k < 90; k++) {
+      const x = rand() * w, y = rand() * h, r = 20 + rand() * 90, gr = g.createRadialGradient(x, y, 0, x, y, r);
+      const warm = rand() < 0.5;
+      gr.addColorStop(0, warm ? `rgba(120,105,95,${0.12 + rand() * 0.18})` : `rgba(70,85,120,${0.12 + rand() * 0.2})`); gr.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+    }
+    const img = g.getImageData(0, 0, w, h), d = img.data;
+    for (let i = 0; i < d.length; i += 4) { const n = (rand() - 0.5) * 16; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+    g.putImageData(img, 0, 0);
+  });
+}
+const onPiece = (piece, side, pts, lift) => pts.map(([x, y]) => mapPoint(D, piece, x, y, side, lift).p).filter(q => q.every(Number.isFinite));
+function cord(pts3, r, mat, closed = false) {
+  if (pts3.length < 2) return new THREE.Group();
+  const curve = new THREE.CatmullRomCurve3(pts3.map(p => new THREE.Vector3(...p)), closed, "centripetal");
+  const m = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(16, pts3.length * 2), r, 6, closed), mat); m.castShadow = true; return m;
+}
+function patch(piece, side, x0, x1, y0f, y1f, lift, mat, nu = 14, nv = 10) {
+  const pos = [], uv = [], idx = [];
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+    const x = x0 + (x1 - x0) * i / nu, y = y0f(x) + (y1f(x) - y0f(x)) * j / nv, q = mapPoint(D, piece, x, y, side, lift).p;
+    pos.push(...q); uv.push(i / nu, 1 - j / nv);
+  }
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + nu + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.castShadow = true; return m;
+}
+const rectPts = (x0, y0, x1, y1) => resample([[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]], 0.5);
+function addDesign() {
+  const G = new THREE.Group(); G.name = "design"; jacket.add(G);
+  const o = D.o, F = D.front, Bk = D.back, hemF = D.yHem + D.BD + 0.6;
+  // gold piping down the overlapping front edge
+  G.add(cord(onPiece("front", 1, resample([[-o.ext + 0.1, F.fnd + 0.2], [-o.ext + 0.1, hemF - 0.2]], 0.8), 0.25), 0.2, mats.gold));
+  // seven braided frogs with pointed outer ends on the wearer's right chest
+  const yA = (37 - 22.9) * D.yBL / 17, yB = D.yWL + 3.4 + D.BD;
+  for (let k = 0; k < 7; k++) {
+    const y = yA + (yB - yA) * k / 6, h = 1.15, x0 = 2.2, x1 = 7.2, tip = 8.6;
+    const outer = resample([[x0, y - h], [x1, y - h], [tip, y], [x1, y + h], [x0, y + h], [x0, y - h]], 0.35);
+    const inner = resample([[x0 + 0.5, y - h + 0.45], [x1 - 0.2, y - h + 0.45], [tip - 0.9, y], [x1 - 0.2, y + h - 0.45], [x0 + 0.5, y + h - 0.45], [x0 + 0.5, y - h + 0.45]], 0.35);
+    G.add(cord(onPiece("front", -1, outer, 0.3), 0.17, mats.gold, true));
+    G.add(cord(onPiece("front", -1, inner, 0.32), 0.1, mats.gold, true));
+  }
+  // red embroidered badge on the wearer's left chest
+  G.add(patch("front", 1, 4.5, 11.8, () => 23.4, () => 26.9, 0.3, mats.badge));
+  G.add(cord(onPiece("front", 1, rectPts(4.5, 23.4, 11.8, 26.9), 0.34), 0.09, mats.gold, true));
+  // hip pockets: embroidered flap over a piped patch pocket
+  for (const side of [-1, 1]) {
+    const x0 = 6.2, x1 = 14.2, yF = D.yWL + D.BD + 11.5;
+    G.add(cord(onPiece("front", side, rectPts(x0, yF, x1, yF + 9.5), 0.28), 0.09, mats.gold, true));
+    G.add(patch("front", side, x0 - 0.3, x1 + 0.3, () => yF - 0.4, () => yF + 4, 0.42, mats.embroidery));
+  }
+  // epaulettes across the shoulder seam (front and back halves)
+  const shY = (A, B, x) => A[1] + (x - A[0]) * (B[1] - A[1]) / (B[0] - A[0]);
+  for (const side of [-1, 1]) {
+    G.add(patch("front", side, F.SNP[0] + 3, F.SP[0] - 0.4, x => shY(F.SNP, F.SP, x) + 0.05, x => shY(F.SNP, F.SP, x) + 2.8, 0.55, mats.epaulette, 12, 6));
+    G.add(patch("back", side, Bk.SNP[0] + 3, Bk.SP[0] - 0.4, x => shY(Bk.SNP, Bk.SP, x) + 0.05, x => shY(Bk.SNP, Bk.SP, x) + 2.8, 0.55, mats.epaulette, 12, 6));
+  }
+  // velvet cuffs with a gold-trimmed pointed cuff panel and three buttons on the outside of each sleeve
+  for (const side of [-1, 1]) {
+    const rings = D.rings[side], SL = D.SLV.SL, cuffTop = SL - 6.5;
+    const sel = rings.filter(r => r.y >= cuffTop - 0.01);
+    if (sel.length > 1) {
+      const pos = [], idx = [], n = NA;
+      sel.forEach(rg => { const c = [0, 1, 2].map(k => rg.pts.reduce((s, p) => s + p[k], 0) / n);
+        for (let i = 0; i <= n; i++) { const p = rg.pts[i % n]; pos.push(...p.map((v, k) => c[k] + (v - c[k]) * 1.04)); } });
+      for (let j = 0; j < sel.length - 1; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + n + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+      G.add(new THREE.Mesh(g, mats.velvet));
+      const top = sel[0], c0 = [0, 1, 2].map(k => top.pts.reduce((s, p) => s + p[k], 0) / n);
+      G.add(cord(top.pts.map(p => p.map((v, k) => c0[k] + (v - c0[k]) * 1.06)), 0.12, mats.gold, true));
+    }
+    const at = (y, al) => {                                          // a point on the sleeve surface, nudged out
+      let best = rings[0]; rings.forEach(r => { if (Math.abs(r.y - y) < Math.abs(best.y - y)) best = r; });
+      const c = [0, 1, 2].map(k => best.pts.reduce((s, p) => s + p[k], 0) / NA), i = Math.round(al / (2 * Math.PI) * NA) % NA;
+      return best.pts[i].map((v, k) => c[k] + (v - c[k]) * 1.07);
+    };
+    const tabTop = SL - 19, out = Math.PI;
+    G.add(cord([[cuffTop, out - 0.42], [tabTop + 3, out - 0.42], [tabTop, out], [tabTop + 3, out + 0.42], [cuffTop, out + 0.42]].map(([y, a]) => at(y, a)), 0.12, mats.gold));
+    [cuffTop - 2.5, cuffTop - 5.5, cuffTop - 8.5].forEach(y => { const b = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 10), mats.button); b.position.set(...at(y, out)); G.add(b); });
+  }
+  G.visible = view.design && view.fabric !== "photo";
 }
 
 function buildJacket() {
@@ -730,9 +839,10 @@ function buildJacket() {
   // buttons on the overlapping (world +x) front
   for (let k = 0; k < 5; k++) {
     const y = D.front.fnd + 2 + k * ((D.yHL + D.BD - D.front.fnd - 4) / 4);
-    const btn = new THREE.Mesh(new THREE.SphereGeometry(0.75, 20, 12), mats.button);
+    const btn = new THREE.Mesh(new THREE.SphereGeometry(0.95, 20, 12), mats.button);
     btn.scale.set(1, 1, 0.45); btn.position.set(...mapPoint(D, "front", 0, y, 1, 0.75).p); btn.castShadow = true; jacket.add(btn);
   }
+  addDesign();
   seams.visible = view.seam;
   render2D();
 }
@@ -740,10 +850,12 @@ function applyFabric() {
   const photo = view.fabric === "photo";
   [["front", "front"], ["back", "back"], ["sleeveF", "front"], ["sleeveB", "back"]].forEach(([k, t]) => {
     const m = mats[k];
-    m.map = photo ? mats.tex[t] : null; m.alphaTest = photo ? 0.5 : 0;
-    m.color.copy(photo ? new THREE.Color(0xffffff) : lin(FAB[view.fabric])); m.needsUpdate = true;
+    const worn = !photo && view.fabric === "navy";
+    m.map = photo ? mats.tex[t] : worn ? mats.worn : null; m.alphaTest = photo ? 0.5 : 0;
+    m.color.copy(photo || worn ? new THREE.Color(0xffffff) : lin(FAB[view.fabric])); m.needsUpdate = true;
   });
-  mats.collar.color.copy(lin(photo ? 0x7a1b22 : FAB[view.fabric]));
+  mats.collar.color.copy(lin(photo || view.design ? 0x5e1219 : FAB[view.fabric]));
+  const dg = jacket && jacket.getObjectByName("design"); if (dg) dg.visible = view.design && !photo;
   document.querySelectorAll("[data-fab]").forEach(b => b.setAttribute("aria-pressed", b.dataset.fab === view.fabric));
 }
 function init() {
@@ -780,6 +892,12 @@ function init() {
     sleeveF: new THREE.MeshStandardMaterial({ color: FAB.navy, roughness: 0.9, side: THREE.DoubleSide }),
     sleeveB: new THREE.MeshStandardMaterial({ color: FAB.navy, roughness: 0.9, side: THREE.DoubleSide }),
     button: new THREE.MeshStandardMaterial({ color: 0xb08d4a, roughness: 0.35, metalness: 0.85 }),
+    gold: new THREE.MeshStandardMaterial({ color: lin(0xd8bd7a), roughness: 0.4, metalness: 0.75 }),
+    velvet: new THREE.MeshStandardMaterial({ color: lin(0x5e1219), roughness: 1, side: THREE.DoubleSide }),
+    badge: new THREE.MeshStandardMaterial({ map: embroideryTex("#7c1a24"), roughness: 0.7, metalness: 0.2, side: THREE.DoubleSide }),
+    embroidery: new THREE.MeshStandardMaterial({ map: embroideryTex("#1b1f2a"), roughness: 0.6, metalness: 0.35, side: THREE.DoubleSide }),
+    epaulette: new THREE.MeshStandardMaterial({ map: embroideryTex("#5d5036"), roughness: 0.5, metalness: 0.55, side: THREE.DoubleSide }),
+    worn: wornWoolTex(),
   };
   // avatar
   const v0 = -30, v1 = 43, NU = 140, NV = 110, pos = [], idx = [];
@@ -804,6 +922,7 @@ function init() {
 }
 function setView(az, el = 0.14) {
   const d = 275;
+  if (controls) { controls.enableDamping = false; requestAnimationFrame(() => { controls.enableDamping = true; }); }
   camera.position.set(d * Math.sin(az) * Math.cos(el), 4 + d * Math.sin(el), d * Math.cos(az) * Math.cos(el));
   camera.lookAt(controls.target);
 }
@@ -856,6 +975,14 @@ function render2D() {
     ${txt([D.back.bb * 0.4, D.yWL + 9], mB, "뒷판")}${txt([D.back.bb * 0.4, D.yWL + 11.2], mB, "2장", 1.3, 400)}
     ${pieceSVG(D.front.outline, mF)}${dart(D.front.dart, mF, true)}${dart(D.front.bustDart, mF, false)}
     ${line(D.yBL, 0, D.front.fb, mF, "BL")}${line(D.yWL + D.BD, 0, D.front.fSideW, mF, "WL")}${line(D.yHL + D.BD, 0, D.front.fSideH, mF, "HL")}
+    ${(() => { // decoration placement (front piece): frogs on the wearer's right, badge on the left, pockets both sides
+      const g = (pts) => `<path d="${path(pts, mF, true)}" fill="none" stroke="#d8bd7a" stroke-width="0.14" stroke-dasharray="0.5 0.3"/>`;
+      const yA = (37 - 22.9) * D.yBL / 17, yB = D.yWL + 3.4 + D.BD, yF = D.yWL + D.BD + 11.5; let out = "";
+      for (let k = 0; k < 7; k++) { const y = yA + (yB - yA) * k / 6; out += g([[2.2, y - 1.15], [7.2, y - 1.15], [8.6, y], [7.2, y + 1.15], [2.2, y + 1.15]]); }
+      out += g([[4.5, 23.4], [11.8, 23.4], [11.8, 26.9], [4.5, 26.9]]) + g([[6.2, yF], [14.2, yF], [14.2, yF + 9.5], [6.2, yF + 9.5]]) + g([[5.9, yF - 0.4], [14.5, yF - 0.4], [14.5, yF + 4], [5.9, yF + 4]]);
+      const t = (x, y, w) => { const a = mF([x, y]); return `<text x="${g2(a[0])}" y="${g2(a[1])}" text-anchor="middle" font-size="0.95" fill="#d8bd7a" font-family="Noto Sans KR, sans-serif">${w}</text>`; };
+      return out + t(5.4, yA - 1.8, "브레이드 7줄 (오른앞판)") + t(8.2, 22.8, "배지 (왼앞판)") + t(10.2, yF + 7.5, "포켓 · 덮개 자수");
+    })()}
     ${txt([D.front.fb * 0.32, D.yWL + D.BD + 9], mF, "앞판")}${txt([D.front.fb * 0.32, D.yWL + D.BD + 11.2], mF, "2장", 1.3, 400)}
     ${pieceSVG(D.collar.outline, mC)}${txt([D.collar.cl * 0.45, -o.collarH * 0.4], mC, "칼라", 1.6)}
     ${pieceSVG(SLV.top, mT)}${line(SLV.ye, SLV.Fx(SLV.ye) - 2.5, SLV.Bx(SLV.ye) + SLV.E(SLV.ye), mT, "EL")}${txt([SLV.Fx(SLV.ye) + 5, SLV.ye + 8], mT, "윗소매", 1.8)}
@@ -875,12 +1002,20 @@ function labels() {
 let pending = 0;
 ids.forEach(k => $(k).addEventListener("input", () => { labels(); cancelAnimationFrame(pending); pending = requestAnimationFrame(() => scene && buildJacket()); }));
 ["pOp", "pSc", "pX", "pY"].forEach(k => $(k).addEventListener("input", labels));
-document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => setView(parseFloat(b.dataset.view), view.photo ? 0 : 0.14)));
+document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => {
+  let az = parseFloat(b.dataset.view);
+  if (view.photo) az = az > Math.PI / 2 ? Math.PI : 0;                  // with the overlay on, 3/4 and side snap to front/back
+  setView(az, view.photo ? 0 : 0.14);
+}));
 $("tSeam").addEventListener("click", () => { view.seam = !view.seam; $("tSeam").setAttribute("aria-pressed", view.seam); const s = jacket && jacket.getObjectByName("seams"); if (s) s.visible = view.seam; });
 $("tPhoto").addEventListener("click", () => {
   view.photo = !view.photo; $("tPhoto").setAttribute("aria-pressed", view.photo);
-  if (view.photo && camera) { const az = Math.atan2(camera.position.x, camera.position.z); setView(Math.abs(az) > Math.PI / 2 ? Math.PI : 0, 0); }
+  if (!camera) return;
+  controls.enableRotate = !view.photo;                                  // the photos are straight-on: hold the view still while comparing
+  if (view.photo) { const az = Math.atan2(camera.position.x, camera.position.z); setView(Math.abs(az) > Math.PI / 2 ? Math.PI : 0, 0); }
+  else setView(0.5);
 });
+$("tDesign").addEventListener("click", () => { view.design = !view.design; $("tDesign").setAttribute("aria-pressed", view.design); if (mats) applyFabric(); });
 document.querySelectorAll("[data-fab]").forEach(b => b.addEventListener("click", () => { view.fabric = b.dataset.fab; if (mats) applyFabric(); }));
 window.addEventListener("resize", () => renderer && resize());
 labels();
