@@ -299,6 +299,79 @@ const ids = ["bust", "waist", "hip", "bEase", "wEase", "len", "ext", "collarH"];
 const FIXED = { neck: 36, shoulder: 37, backW: 33, frontW: 31, bpi: 17, backLen: 38, hEase: 6, sa: 1 };
 const opts = () => Object.assign({}, FIXED, Object.fromEntries(ids.map(k => [k, parseFloat($(k).value)])));
 
+
+// ---------- how the jacket hangs ----------
+// 1) each horizontal slice of the body is wrapped by its convex hull (cloth bridges the cleavage and the hollow of the back),
+// 2) cloth falls from the high points (bust, shoulder blades) and spreads up from the hips, so it can't follow hollows,
+// 3) the result is scaled so each slice's girth equals the pattern's girth there (ease included; darts pull it in).
+const ENV = { v0: -32, dv: 0.5, nv: 0, nphi: 144, R: null, minGap: 0.45 };
+function hull2(pts) {
+  const P = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const p of P) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+function rayHit(poly, dx, dz) {
+  let best = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], ex = b[0] - a[0], ez = b[1] - a[1];
+    const den = dx * ez - dz * ex; if (Math.abs(den) < 1e-9) continue;
+    const t = (a[0] * ez - a[1] * ex) / den, s2 = (a[0] * dz - a[1] * dx) / den;
+    if (t > 0 && s2 >= -1e-6 && s2 <= 1 + 1e-6) best = Math.max(best, t);
+  }
+  return best;
+}
+const perim = (r, n) => { let L = 0; for (let k = 0; k < n; k++) { const a = (k / n) * 2 * Math.PI, b = ((k + 1) / n) * 2 * Math.PI, r2 = r[(k + 1) % n];
+  L += Math.hypot(r2 * Math.sin(b) - r[k] * Math.sin(a), r2 * Math.cos(b) - r[k] * Math.cos(a)); } return L; };
+function buildEnvelope(D) {
+  const { v0, dv, nphi } = ENV, v1 = 43, nv = Math.round((v1 - v0) / dv) + 1; ENV.nv = nv;
+  const RH = [];
+  for (let j = 0; j < nv; j++) {
+    const v = v0 + j * dv, C = circ(v), pts = [];
+    for (let i = 0; i < 180; i++) { const p = S((i / 180 - 0.5) * C, v, 0); pts.push([p[0], p[2] - Z_(v)]); }
+    const h = hull2(pts), r = new Float32Array(nphi);
+    for (let k = 0; k < nphi; k++) { const ph = k / nphi * 2 * Math.PI; r[k] = rayHit(h, Math.sin(ph), Math.cos(ph)); }
+    RH.push(r);
+  }
+  const kDown = 0.22, kUp = 0.55, env = RH.map(r => Float32Array.from(r));
+  for (let k = 0; k < nphi; k++) {
+    let run = 0; for (let j = nv - 1; j >= 0; j--) { run = Math.max(RH[j][k], run - kDown * dv); env[j][k] = run; }
+    run = 0; for (let j = 0; j < nv; j++) { run = Math.max(RH[j][k], run - kUp * dv); env[j][k] = Math.max(env[j][k], run); }
+  }
+  // pattern girth at each height (ease included, darts closed)
+  const G = v => {
+    const pts = [[-40, D.H + 4], [-19, D.H], [0, D.W], [17, D.B], [21, D.B]];
+    if (v > 21) { const t = Math.min(1, (v - 21) / 8); return (1 - t) * D.B + t * (perim(RH[Math.round((v - v0) / dv)], nphi) + 2 * Math.PI * 0.9); }
+    for (let i = 0; i < pts.length - 1; i++) if (v <= pts[i + 1][0]) { const t = (v - pts[i][0]) / (pts[i + 1][0] - pts[i][0]); return pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t; }
+  };
+  ENV.R = env.map((e, j) => {
+    const v = v0 + j * dv, h = RH[j], g = G(v), mg = ENV.minGap;
+    const base = h.map(x => x + mg), Cb = perim(base, nphi), Ce = perim(e.map((x, k) => Math.max(x, base[k])), nphi);
+    const out = new Float32Array(nphi);
+    for (let k = 0; k < nphi; k++) {
+      const top = Math.max(e[k], base[k]);
+      if (g >= Ce) out[k] = top + (g - Ce) / (2 * Math.PI);
+      else if (g <= Cb) out[k] = base[k];
+      else out[k] = base[k] + (top - base[k]) * (g - Cb) / (Ce - Cb);
+    }
+    return out;
+  });
+}
+function envR(phi, v) {
+  const { v0, dv, nphi, nv } = ENV;
+  const fj = Math.min(nv - 1.001, Math.max(0, (v - v0) / dv)), j = Math.floor(fj), tj = fj - j;
+  let fk = ((phi % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * nphi;
+  const k = Math.floor(fk) % nphi, k2 = (k + 1) % nphi, tk = fk - Math.floor(fk);
+  const a = ENV.R[j][k] * (1 - tk) + ENV.R[j][k2] * tk, b = ENV.R[j + 1][k] * (1 - tk) + ENV.R[j + 1][k2] * tk;
+  return a * (1 - tj) + b * tj;
+}
+// Garment point over body arc position u at height v, `lift` cm further out.
+function GP(u, v, lift) {
+  const b = S(u, v, 0), zc = Z_(v), phi = Math.atan2(b[0], b[2] - zc), r = envR(phi, v) + lift;
+  return [r * Math.sin(phi), v, zc + r * Math.cos(phi)];
+}
+
 // ---------- pattern → body mapping ----------
 // Vertical: pattern y (down from side-neck level) → body height v (cm above waist), through matching landmarks.
 function yToV(D, y) {
@@ -332,14 +405,14 @@ function mapPoint(D, piece, x, y, side, lift = 0) {
     const sideX = yy < D.yBL ? D.front.fb : rowSpan(D.front.outline, y)[1];
     const frac = x / (isFinite(sideX) ? sideX : D.front.fb);
     const u = side * frac * C / 2 * FRONT_SHARE;
-    return { p: SJ(u, v, easeOff(D, v) + lift + (x < 0 ? (side > 0 ? 0.35 : 0.05) : 0)), v, frac };
+    return { p: GP(u, v, lift + (x < 0 ? (side > 0 ? 0.35 : 0.05) : 0)), v, frac };
   }
   const v = yToV(D, y), C = circ(v), span = rowSpan(D.back.outline, y);
   const sideX = y < D.yBL ? D.back.bb : span[1];
   const cb = y < D.yBL ? 0.4 * Math.max(0, y - D.yCBN) / (D.yBL - D.yCBN) : (isFinite(span[0]) ? Math.min(span[0], sideX - 1) : 0);
   const frac = Math.max(0, (x - cb) / (sideX - cb));
   const u = side * (C / 2 - frac * C / 2 * (1 - FRONT_SHARE));
-  return { p: SJ(u, v, easeOff(D, v) + lift), v, frac };
+  return { p: GP(u, v, lift), v, frac };
 }
 
 // ---------- photos (cut-out front and back), calibrated in pixels ----------
@@ -402,6 +475,7 @@ function buildJacket() {
   if (jacket) { scene.remove(jacket); jacket.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
   D = draft(opts());
   D.yD1 = D.yBL + 4; D.yD2 = D.yD1 + D.BD;
+  buildEnvelope(D);
   jacket = new THREE.Group(); scene.add(jacket);
   const seamMat = new THREE.LineBasicMaterial({ color: 0x0a0b0e, transparent: true, opacity: 0.55 });
   const stitchMat = new THREE.LineDashedMaterial({ color: 0x8b8f99, dashSize: 0.3, gapSize: 0.25 });
