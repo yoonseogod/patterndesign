@@ -1,0 +1,605 @@
+<title>재킷 3D 가봉</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: garment-CAD workspace — dark 2D pattern window beside a dark 3D fitting window, light drafting panels below */
+:root {
+  --bg: #eef1f3;
+  --sheet: #fbfcfd;
+  --ink: #1c2b3a;
+  --muted: #5d6e7f;
+  --mark: #c2412d;
+  --accent: #2e5f8a;
+  --line: #cbd5de;
+  --chip: #f1f4f7;
+  /* CAD viewports stay dark in both themes, like the software they mimic */
+  --vp-hi: #4a4c51;
+  --vp-lo: #26272a;
+  --vp-bar: #1f2023;
+  --vp-ink: #dcdee2;
+  --vp-muted: #8f939a;
+  --vp-line: #3b3d42;
+  --sel: #f5a524;
+  --dart: #ff6b5a;
+  --display: "Gowun Batang", "Noto Serif KR", serif;
+  --body: "Noto Sans KR", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121820; --sheet: #18212b; --ink: #e3ebf2; --muted: #93a5b6; --mark: #ef7a63;
+  --accent: #7fb2de; --line: #2c3a48; --chip: #22303e; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #121820; --sheet: #18212b; --ink: #e3ebf2; --muted: #93a5b6; --mark: #ef7a63;
+  --accent: #7fb2de; --line: #2c3a48; --chip: #22303e; color-scheme: dark }
+
+body { background: var(--bg); color: var(--ink); font-family: var(--body); line-height: 1.55; }
+.wrap { max-width: 1400px; margin: 0 auto; padding-block: 28px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 20px; }
+header { display: flex; flex-direction: column; gap: 4px; }
+h1 { font-family: var(--display); font-size: 1.9rem; margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+.sub { color: var(--muted); margin: 0; max-width: 72ch; }
+.work { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); border-radius: 6px; overflow: hidden; border: 1px solid var(--vp-line); background: var(--vp-lo); }
+@media (max-width: 900px) { .work { grid-template-columns: 1fr; } .p3d { order: -1; } }
+.pane { display: flex; flex-direction: column; min-width: 0; }
+.p2d { border-right: 1px solid var(--vp-line); }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 7px 10px; background: var(--vp-bar); color: var(--vp-ink); font-size: 0.8rem; border-bottom: 1px solid var(--vp-line); }
+.bar b { font-weight: 500; letter-spacing: 0.04em; margin-right: auto; }
+.bar .grp { display: flex; gap: 4px; flex-wrap: wrap; }
+.tb { font: 500 0.76rem var(--body); padding: 3px 9px; border-radius: 3px; border: 1px solid var(--vp-line); background: transparent; color: var(--vp-muted); cursor: pointer; }
+.tb[aria-pressed="true"] { color: var(--vp-ink); background: var(--vp-line); }
+.tb:hover { color: var(--vp-ink); }
+.tb:focus-visible, input:focus-visible, .chip:focus-visible { outline: 2px solid var(--sel); outline-offset: 1px; }
+.vp { position: relative; height: min(74vh, 700px); min-height: 420px; }
+.p2d .vp { background: var(--vp-lo); overflow: auto; }
+.p2d svg { display: block; width: 100%; height: 100%; }
+.p3d .vp { touch-action: none; background: radial-gradient(ellipse 75% 70% at 50% 38%, var(--vp-hi), var(--vp-lo)); overflow: hidden; }
+.p3d canvas { display: block; width: 100%; height: 100%; }
+.foot { padding: 6px 10px; font-size: 0.76rem; color: var(--vp-muted); background: var(--vp-bar); border-top: 1px solid var(--vp-line); display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.foot strong { color: var(--vp-ink); font-weight: 500; }
+.ref { position: absolute; left: 0; top: 0; max-width: none; pointer-events: none; }
+.hint { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); margin: 0; font-size: 0.78rem; color: var(--vp-ink); background: var(--vp-bar); border: 1px solid var(--vp-line); padding: 3px 10px; border-radius: 3px; white-space: nowrap; }
+.lower { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; align-items: start; }
+.panel { background: var(--sheet); border: 1px solid var(--line); border-radius: 6px; padding: 18px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+h2 { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0; font-weight: 500; }
+.field { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; }
+.field label { font-size: 0.92rem; }
+.field output { font-family: var(--mono); font-size: 0.88rem; font-variant-numeric: tabular-nums; color: var(--accent); }
+.field input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font: 500 0.85rem var(--body); padding: 5px 10px; border-radius: 4px; border: 1px solid var(--line); background: var(--chip); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.chip i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--muted); display: inline-block; }
+.chip[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); }
+.note { font-size: 0.8rem; color: var(--muted); margin: 0; }
+.err { padding: 20px; color: var(--dart); }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>재킷 3D 가봉</h1>
+    <p class="sub">재킷 원형으로 제도한 앞판·뒷판·칼라를 마네킹(가슴 84 · 허리 64 · 엉덩이 90cm)에 입힌 모습이에요. 「사진 겹쳐보기」를 켜면 앞에서는 첫 번째 사진, 뒤에서는 두 번째 사진이 위에 겹쳐 보여요.</p>
+  </header>
+
+  <section class="work">
+    <div class="pane p2d">
+      <div class="bar"><b>2D 패턴창</b></div>
+      <div class="vp" id="vp2d"></div>
+      <div class="foot"><span id="sum2d"></span><span><span style="color:var(--dart)">━</span> 다트</span></div>
+    </div>
+    <div class="pane p3d">
+      <div class="bar">
+        <b>3D 착장창</b>
+        <div class="grp">
+          <button type="button" class="tb" data-view="0">앞</button>
+          <button type="button" class="tb" data-view="0.62">3/4</button>
+          <button type="button" class="tb" data-view="1.5708">옆</button>
+          <button type="button" class="tb" data-view="3.1416">뒤</button>
+        </div>
+        <div class="grp">
+          <button type="button" class="tb" id="tSeam" aria-pressed="true">솔기선</button>
+          <button type="button" class="tb" id="tPhoto" aria-pressed="false">사진 겹쳐보기</button>
+        </div>
+      </div>
+      <div class="vp" id="stage">
+        <img id="refF" class="ref" src="jacket-front.png" alt="앞 참고 사진" hidden>
+        <img id="refB" class="ref" src="jacket-back.png" alt="뒤 참고 사진" hidden>
+        <p class="hint" id="refHint" hidden>사진은 앞모습과 뒷모습에서 겹쳐 보여요. 「앞」이나 「뒤」를 눌러주세요.</p>
+      </div>
+      <div class="foot"><span>드래그 회전 · 휠/핀치 확대</span><span>소매는 아직 제도 전이라 민소매로 보여요</span></div>
+    </div>
+  </section>
+
+  <div class="lower">
+    <section class="panel">
+      <h2>원단</h2>
+      <div class="chips" id="fabrics">
+        <button type="button" class="chip" data-fab="navy" aria-pressed="true"><i style="background:#232a3b"></i>네이비 울</button>
+        <button type="button" class="chip" data-fab="khaki" aria-pressed="false"><i style="background:#6a5f40"></i>카키 울</button>
+        <button type="button" class="chip" data-fab="muslin" aria-pressed="false"><i style="background:#e4dccb"></i>광목 (가봉)</button>
+        <button type="button" class="chip" data-fab="photo" aria-pressed="false"><i style="background:linear-gradient(90deg,#232a3b 50%,#6a5f40 50%)"></i>사진 입히기</button>
+      </div>
+      <p class="note">「사진 입히기」는 앞판에 첫 번째 사진, 뒷판에 두 번째 사진을 원단처럼 덮어요.</p>
+      <h2>사진 겹쳐보기</h2>
+      <div class="field"><label for="pOp">투명도</label><output id="oPOp"></output><input type="range" id="pOp" min="0.1" max="0.9" step="0.05" value="0.5"></div>
+      <div class="field"><label for="pSc">크기</label><output id="oPSc"></output><input type="range" id="pSc" min="0.7" max="1.3" step="0.01" value="1"></div>
+      <div class="field"><label for="pX">좌우 위치</label><output id="oPX"></output><input type="range" id="pX" min="-8" max="8" step="0.25" value="0"></div>
+      <div class="field"><label for="pY">상하 위치</label><output id="oPY"></output><input type="range" id="pY" min="-8" max="8" step="0.25" value="0"></div>
+    </section>
+    <section class="panel">
+      <h2>치수 (cm)</h2>
+      <div class="field"><label for="bust">가슴둘레</label><output id="o-bust"></output><input type="range" id="bust" min="80" max="92" step="0.5" value="84"></div>
+      <div class="field"><label for="waist">허리둘레</label><output id="o-waist"></output><input type="range" id="waist" min="60" max="72" step="0.5" value="64"></div>
+      <div class="field"><label for="hip">엉덩이둘레</label><output id="o-hip"></output><input type="range" id="hip" min="86" max="98" step="0.5" value="90"></div>
+      <div class="field"><label for="bEase">가슴 여유분</label><output id="o-bEase"></output><input type="range" id="bEase" min="4" max="16" step="0.5" value="10"></div>
+      <div class="field"><label for="wEase">허리 여유분</label><output id="o-wEase"></output><input type="range" id="wEase" min="2" max="14" step="0.5" value="8"></div>
+      <div class="field"><label for="len">재킷 길이</label><output id="o-len"></output><input type="range" id="len" min="50" max="72" step="0.5" value="62"></div>
+      <div class="field"><label for="ext">단추 여밈분</label><output id="o-ext"></output><input type="range" id="ext" min="1.5" max="4" step="0.5" value="2"></div>
+      <div class="field"><label for="collarH">칼라 높이</label><output id="o-collarH"></output><input type="range" id="collarH" min="2.5" max="7" step="0.5" value="4.5"></div>
+      <p class="note">치수 범위는 3D 마네킹 몸에 맞춰 좁혀 뒀어요. 다른 몸 치수로 제도하려면 재킷 원형 제도 페이지를 써요.</p>
+    </section>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const f = n => (Math.round(n * 10) / 10).toFixed(1);
+const g2 = n => n.toFixed(2);
+
+// ---------- mannequin body (same form as the bustier page) ----------
+function natural(xs, ys) {
+  const n = xs.length, h = [], M = new Array(n).fill(0), d = [], c = [], r = [];
+  for (let i = 0; i < n - 1; i++) h.push(xs[i + 1] - xs[i]);
+  for (let i = 1; i < n - 1; i++) { d.push(2 * (h[i - 1] + h[i])); c.push(h[i]); r.push(6 * ((ys[i + 1] - ys[i]) / h[i] - (ys[i] - ys[i - 1]) / h[i - 1])); }
+  for (let i = 1; i < d.length; i++) { const m = h[i] / d[i - 1]; d[i] -= m * c[i - 1]; r[i] -= m * r[i - 1]; }
+  for (let i = d.length - 1; i >= 0; i--) M[i + 1] = (r[i] - (i + 1 < d.length ? c[i] * M[i + 2] : 0)) / d[i];
+  return t => {
+    t = Math.min(xs[n - 1], Math.max(xs[0], t));
+    let i = 0; while (i < n - 2 && t > xs[i + 1]) i++;
+    const A = (xs[i + 1] - t) / h[i], B = (t - xs[i]) / h[i];
+    return A * ys[i] + B * ys[i + 1] + ((A * A * A - A) * M[i] + (B * B * B - B) * M[i + 1]) * h[i] * h[i] / 6;
+  };
+}
+const LV = [
+  [-30, 16.0, 11.6, -0.6], [-22, 16.6, 12.0, -0.9], [-12, 15.4, 11.2, -0.5], [-5, 13.0, 9.4, 0],
+  [0, 11.6, 8.5, 0.1], [9, 12.6, 9.3, 0.4], [17, 13.2, 9.0, 0.9], [24, 14.2, 9.0, 0.5],
+  [29, 16.8, 8.6, -0.3], [32.5, 16.4, 7.8, -0.6], [35, 12.6, 6.8, -0.6], [37.5, 6.8, 5.8, -0.2], [43, 5.8, 5.2, 0.1]];
+const A_ = natural(LV.map(l => l[0]), LV.map(l => l[1]));
+const B_ = natural(LV.map(l => l[0]), LV.map(l => l[2]));
+const Z_ = natural(LV.map(l => l[0]), LV.map(l => l[3]));
+const circ = v => { const a = A_(v), b = B_(v); return Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b))); };
+const BP = { u: 8.5, v: 17 };
+const gauss = (x, s) => Math.exp(-x * x / (2 * s * s));
+function relief(u, v, C) {
+  const au = Math.abs(u); let r = 0;
+  if (au < C / 4) {
+    const sv = v < BP.v ? 3.8 : 6.8;
+    r += 4.3 * gauss(au - BP.u, 4.6) * gauss(v - BP.v, sv);
+    r += 0.6 * gauss(au, 6) * gauss(v + 8, 5);
+  } else {
+    const ub = C / 2 - au;
+    r += 0.9 * gauss(ub - 8, 4.5) * gauss(v - 25, 5);
+    r += 1.8 * gauss(ub - 7, 6) * gauss(v + 20, 6);
+  }
+  return r;
+}
+// Jacket surface: bridges straight across the cleavage instead of following it, like a real jacket front.
+function reliefJ(u, v, C) {
+  const au = Math.abs(u);
+  if (au >= C / 4) return relief(u, v, C);
+  const sv = v < BP.v ? 4.6 : 7.5, gu = au < BP.u ? 1 : gauss(au - BP.u, 5.2);
+  return 4.3 * gu * gauss(v - BP.v, sv) + 0.6 * gauss(au, 6) * gauss(v + 8, 5);
+}
+function S(u, v, off, rf = 1) {
+  const C = circ(v), th = u * 2 * Math.PI / C, a = A_(v), b = B_(v);
+  const nx = Math.sin(th) / a, nz = Math.cos(th) / b, nl = Math.hypot(nx, nz);
+  const o = off + (rf === "j" ? reliefJ(u, v, C) : relief(u, v, C) * rf);
+  return [a * Math.sin(th) + o * nx / nl, v, Z_(v) + b * Math.cos(th) + o * nz / nl];
+}
+
+const BUSTY = 17;
+function reliefJ(u, v, C) {   // jacket bridges across the cleavage
+  const au = Math.abs(u);
+  if (au >= C / 4) return relief(u, v, C);
+  const sv = v < BUSTY ? 4.6 : 7.5, gu = au < 8.5 ? 1 : gauss(au - 8.5, 5.2);
+  return 4.3 * gu * gauss(v - BUSTY, sv) + 0.6 * gauss(au, 6) * gauss(v + 8, 5);
+}
+function SJ(u, v, off) {
+  const C = circ(v), th = u * 2 * Math.PI / C, a = A_(v), b = B_(v);
+  const nx = Math.sin(th) / a, nz = Math.cos(th) / b, nl = Math.hypot(nx, nz), o = off + reliefJ(u, v, C);
+  return [a * Math.sin(th) + o * nx / nl, v, Z_(v) + b * Math.cos(th) + o * nz / nl];
+}
+
+// ---------- pattern drafting (same as the jacket pattern page) ----------
+// Natural cubic spline x(y) through points sorted by y, sampled as a polyline.
+function splineY(pts, step = 0.4) {
+  const n = pts.length, y = pts.map(p => p[1]), x = pts.map(p => p[0]), h = [], M = new Array(n).fill(0), d = [], c = [], r = [];
+  for (let i = 0; i < n - 1; i++) h.push(y[i + 1] - y[i]);
+  for (let i = 1; i < n - 1; i++) { d.push(2 * (h[i - 1] + h[i])); c.push(h[i]); r.push(6 * ((x[i + 1] - x[i]) / h[i] - (x[i] - x[i - 1]) / h[i - 1])); }
+  for (let i = 1; i < d.length; i++) { const m = h[i] / d[i - 1]; d[i] -= m * c[i - 1]; r[i] -= m * r[i - 1]; }
+  for (let i = d.length - 1; i >= 0; i--) M[i + 1] = (r[i] - (i + 1 < d.length ? c[i] * M[i + 2] : 0)) / d[i];
+  const X = t => { let i = 0; while (i < n - 2 && t > y[i + 1]) i++; const A = (y[i + 1] - t) / h[i], B = (t - y[i]) / h[i];
+    return A * x[i] + B * x[i + 1] + ((A * A * A - A) * M[i] + (B * B * B - B) * M[i + 1]) * h[i] * h[i] / 6; };
+  const out = [], N = Math.max(4, Math.ceil((y[n - 1] - y[0]) / step));
+  for (let k = 0; k <= N; k++) { const t = y[0] + (y[n - 1] - y[0]) * k / N; out.push([X(t), t]); }
+  return out;
+}
+function cubic(p0, c1, c2, p3, N = 24) {
+  const out = [];
+  for (let i = 0; i <= N; i++) { const t = i / N, u = 1 - t;
+    out.push([0, 1].map(j => u * u * u * p0[j] + 3 * u * u * t * c1[j] + 3 * u * t * t * c2[j] + t * t * t * p3[j])); }
+  return out;
+}
+const len = pts => pts.reduce((s, p, i) => i ? s + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0, 0);
+const join = (...parts) => parts.reduce((a, b) => a.concat(a.length ? b.slice(1) : b), []);
+
+// ---------- drafting (cm; x to the side seam, y down from the side-neck-point level) ----------
+function draft(o) {
+  const B = o.bust + o.bEase, W = o.waist + o.wEase, H = o.hip + o.hEase;
+  const yCBN = 2.2, yBL = o.bust / 4 + 1, yWL = yCBN + o.backLen, yHL = yWL + 19, yHem = yCBN + o.len;
+  // ----- back -----
+  const bn = o.neck / 5, bSNP = [bn, 0], bSP = [o.shoulder / 2 + 0.5, 4.5];
+  const bb = B / 4 - 0.5, bwX = o.backW / 2 + 0.7, yMid = (bSP[1] + yBL) / 2 + 1;
+  const cbBL = 0.4, cbWL = 1.6, cbHL = 1.2, cbHem = 1.0;
+  const bWaist = W / 4 - 0.5, bDart = Math.min(3.5, Math.max(1.5, (bb - cbWL - bWaist) * 0.65));
+  const bSideW = cbWL + bWaist + bDart, bSideH = cbHL + H / 4 - 0.5, bSideHem = bSideH + 0.6;
+  const bNeck = cubic([0, yCBN], [bn * 0.55, yCBN], [bn, yCBN * 0.55], bSNP, 16);
+  const bArm = join(cubic(bSP, [bSP[0] - 0.5, bSP[1] + 3.5], [bwX, yMid - 4], [bwX, yMid]), cubic([bwX, yMid], [bwX, yMid + 4.5], [bwX + 2.2, yBL - 0.3], [bb, yBL]));
+  const bSide = splineY([[bb, yBL], [bSideW, yWL], [bSideH, yHL], [bSideHem, yHem]]);
+  const bCB = splineY([[0, yCBN], [cbBL, yBL], [cbWL, yWL], [cbHL, yHL], [cbHem, yHem]]);
+  const bHem = [[bSideHem, yHem], [cbHem, yHem + 0.3]];
+  const backOutline = join(bNeck, [bSNP, bSP], bArm, bSide, bHem, bCB.slice().reverse());
+  const bDx = (cbWL + bSideW - bDart) / 2 + 0.3;
+  const backDart = [[bDx, yBL - 1.5], [bDx - bDart / 2, yWL], [bDx, yHL - 5], [bDx + bDart / 2, yWL]];
+
+  // ----- front (CF at x = 0; buttons extend to −ext) -----
+  const BD = 2.5;                                   // bust dart intake: front is this much longer below the bust
+  const fn = o.neck / 5 - 0.2, fnd = o.neck / 5 + 0.6, fSNP = [fn, -0.6];
+  const bShoulder = Math.hypot(bSP[0] - bSNP[0], bSP[1] - bSNP[1]), fShoulderL = bShoulder - 0.5, ang = 22 * Math.PI / 180;
+  const fSP = [fSNP[0] + fShoulderL * Math.cos(ang), fSNP[1] + fShoulderL * Math.sin(ang)];
+  const fb = B / 4 + 0.5, fwX = o.frontW / 2 + 0.6, fyMid = (fSP[1] + yBL) / 2 + 2;
+  const BPt = [o.bpi / 2, yBL + 3];
+  const fWaist = W / 4 + 0.5, fDart = Math.min(3.5, Math.max(1.5, (fb - fWaist) * 0.55));
+  const fSideW = fWaist + fDart, fSideH = H / 4 + 0.5, fSideHem = fSideH + 0.6;
+  const yD1 = yBL + 4, yD2 = yD1 + BD;
+  const fNeck = cubic([0, fnd], [fn * 0.6, fnd], [fn, fnd * 0.45], fSNP, 16);
+  const fArm = join(cubic(fSP, [fSP[0] - 0.6, fSP[1] + 3], [fwX, fyMid - 3.5], [fwX, fyMid]), cubic([fwX, fyMid], [fwX, fyMid + 3.5], [fwX + 2.6, yBL - 0.2], [fb, yBL]));
+  const sideUp = splineY([[fb, yBL], [fb - 0.15, yD1]], 0.4);
+  const sideLow = splineY([[fb - 0.3, yD2], [fSideW, yWL + BD], [fSideH, yHL + BD], [fSideHem, yHem + BD]]);
+  const fHem = [[fSideHem, yHem + BD], [0, yHem + BD + 0.6], [-o.ext, yHem + BD + 0.6]];
+  const frontOutline = join([[-o.ext, fnd], [0, fnd]], fNeck, [fSNP, fSP], fArm, sideUp, sideLow, fHem, [[-o.ext, yHem + BD + 0.6], [-o.ext, fnd]]);
+  const dTip = [BPt[0] + 2.5, BPt[1] + 0.8];
+  const bustDart = [[fb - 0.15, yD1], dTip, [fb - 0.3, yD2]];
+  const fDx = BPt[0];
+  const frontDart = [[fDx, BPt[1] + 3], [fDx - fDart / 2, yWL + BD], [fDx, yHL + BD - 5], [fDx + fDart / 2, yWL + BD]];
+
+  // ----- stand collar -----
+  const neckLen = len(bNeck) + len(fNeck);
+  const cl = neckLen, ch = o.collarH;
+  const cBottom = cubic([0, 0], [cl * 0.5, 0], [cl * 0.8, -0.3], [cl, -1.5], 30);
+  const cTop = cubic([0, -ch], [cl * 0.5, -ch], [cl * 0.8, -ch - 0.3], [cl - 0.8, -ch - 1.2], 30);
+  const collarOutline = join(cBottom, [[cl, -1.5], [cl + o.ext, -1.6], [cl + o.ext - 0.6, -ch - 1.1], [cl - 0.8, -ch - 1.2]], cTop.slice().reverse(), [[0, -ch], [0, 0]]);
+
+  const sideBack = len(bSide), sideFront = len(sideUp) + len(sideLow);
+  return {
+    o, B, W, H, yCBN, yBL, yWL, yHL, yHem, BD,
+    back: { outline: backOutline, dart: backDart, bb, bWaist, bDart, bSideW, bSideH, SP: bSP, SNP: bSNP, cbHL, cbWL, cbBL, side: bSide },
+    front: { outline: frontOutline, dart: frontDart, bustDart, BP: BPt, fb, fWaist, fDart, fSideW, fSideH, SP: fSP, SNP: fSNP, fnd },
+    collar: { outline: collarOutline, cl, ch },
+    necks: { b: bNeck, f: fNeck },
+    lens: { bShoulder, fShoulder: fShoulderL, bArm: len(bArm), fArm: len(fArm), sideBack, sideFront, neckLen, bNeck: len(bNeck), fNeck: len(fNeck) },
+  };
+}
+
+
+
+const ids = ["bust", "waist", "hip", "bEase", "wEase", "len", "ext", "collarH"];
+const FIXED = { neck: 36, shoulder: 37, backW: 33, frontW: 31, bpi: 17, backLen: 38, hEase: 6, sa: 1 };
+const opts = () => Object.assign({}, FIXED, Object.fromEntries(ids.map(k => [k, parseFloat($(k).value)])));
+
+// ---------- pattern → body mapping ----------
+// Vertical: pattern y (down from side-neck level) → body height v (cm above waist), through matching landmarks.
+function yToV(D, y) {
+  const P = [[0, 37], [D.yBL, 20], [D.yWL, 0], [D.yHL, -19]];
+  if (y <= 0) return 37 - y;
+  for (let i = 0; i < P.length - 1; i++) if (y <= P[i + 1][0]) { const t = (y - P[i][0]) / (P[i + 1][0] - P[i][0]); return P[i][1] + (P[i + 1][1] - P[i][1]) * t; }
+  return -19 - (y - D.yHL);
+}
+// Ease → distance off the body, from the girth the pattern gives at each level.
+function easeOff(D, v) {
+  const tbl = [[-30, 1.1], [-19, (D.H - D.o.hip) / (2 * Math.PI) + 0.3], [0, (D.W - D.o.waist) / (2 * Math.PI) + 0.3], [20, (D.B - D.o.bust) / (2 * Math.PI) + 0.2], [30, 0.8], [38, 0.5]];
+  if (v <= tbl[0][0]) return tbl[0][1];
+  for (let i = 0; i < tbl.length - 1; i++) if (v <= tbl[i + 1][0]) { const t = (v - tbl[i][0]) / (tbl[i + 1][0] - tbl[i][0]); return tbl[i][1] + (tbl[i + 1][1] - tbl[i][1]) * t; }
+  return tbl[tbl.length - 1][1];
+}
+// Horizontal extent of a closed outline at height y (min and max x of the crossings).
+function rowSpan(poly, y) {
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length];
+    if ((a[1] - y) * (b[1] - y) <= 0 && a[1] !== b[1]) { const x = a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]); lo = Math.min(lo, x); hi = Math.max(hi, x); }
+  }
+  return [lo, hi];
+}
+const FRONT_SHARE = 0.515;
+// Map a pattern point to 3D. side = +1 (world x > 0) or −1.
+function mapPoint(D, piece, x, y, side, lift = 0) {
+  if (piece === "front") {
+    const yy = y < D.yD1 ? y : y < D.yD2 ? D.yD1 : y - D.BD;          // close the bust dart
+    const v = yToV(D, yy), C = circ(v);
+    const sideX = yy < D.yBL ? D.front.fb : rowSpan(D.front.outline, y)[1];
+    const frac = x / (isFinite(sideX) ? sideX : D.front.fb);
+    const u = side * frac * C / 2 * FRONT_SHARE;
+    return { p: SJ(u, v, easeOff(D, v) + lift + (x < 0 ? (side > 0 ? 0.35 : 0.05) : 0)), v, frac };
+  }
+  const v = yToV(D, y), C = circ(v), span = rowSpan(D.back.outline, y);
+  const sideX = y < D.yBL ? D.back.bb : span[1];
+  const cb = y < D.yBL ? 0.4 * Math.max(0, y - D.yCBN) / (D.yBL - D.yCBN) : (isFinite(span[0]) ? Math.min(span[0], sideX - 1) : 0);
+  const frac = Math.max(0, (x - cb) / (sideX - cb));
+  const u = side * (C / 2 - frac * C / 2 * (1 - FRONT_SHARE));
+  return { p: SJ(u, v, easeOff(D, v) + lift), v, frac };
+}
+
+// ---------- photos (cut-out front and back), calibrated in pixels ----------
+const JK = {
+  front: { W: 397, H: 578, cx: 197, sy: 90, k: 8.05, pw: py => py < 36 ? 40 : py < 90 ? 40 + (py - 36) / 54 * 60 : 104 },
+  back: { W: 723, H: 945, cx: 478, sy: 75, k: 14.66, wPos: 263, wNeg: 122 },
+};
+function photoUV(face, rel, v) {
+  const c = JK[face], py = c.sy + (31 - v) * c.k;
+  const px = face === "front" ? c.cx + rel * c.pw(py) : (rel > 0 ? c.cx - rel * c.wPos : c.cx - rel * c.wNeg);
+  return [px / c.W, 1 - py / c.H];
+}
+
+// ---------- 3D ----------
+const stage = $("stage");
+let renderer, scene, camera, controls, mats, jacket, D;
+const view = { seam: true, photo: false, fabric: "navy" };
+const lin = hex => new THREE.Color(hex).convertSRGBToLinear();   // pick colours in sRGB, as they look on screen
+const FAB = { navy: 0x232a3b, khaki: 0x6a5f40, muslin: 0xe4dccb };
+
+function pieceMesh(piece, side) {
+  const out = piece === "front" ? D.front.outline : D.back.outline;
+  const ys = out.map(p => p[1]), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const NR = 90, NC = 40, pos = [], uv = [], idx = [];
+  for (let j = 0; j <= NR; j++) {
+    const y = y0 + 0.01 + (y1 - y0 - 0.02) * j / NR;
+    let [lo, hi] = rowSpan(out, y);
+    if (piece === "front" && side < 0) lo = Math.max(lo, 0);           // under-lap stays hidden at CF
+    for (let i = 0; i <= NC; i++) {
+      const x = lo + (hi - lo) * i / NC, m = mapPoint(D, piece, x, y, side);
+      pos.push(...m.p);
+      uv.push(...photoUV(piece, side * Math.max(-0.1, m.frac), m.v));
+    }
+  }
+  for (let j = 0; j < NR; j++) for (let i = 0; i < NC; i++) {
+    const a = j * (NC + 1) + i, b = a + NC + 1;
+    idx.push(...(side > 0 ? [a, b, a + 1, a + 1, b, b + 1] : [a, a + 1, b, a + 1, b + 1, b]));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+function seamLine(piece, side, pts, mat, lift = 0.12) {
+  const arr = [];
+  pts.forEach(([x, y]) => { const q = mapPoint(D, piece, x, y, side, lift).p; if (q.every(Number.isFinite)) arr.push(...q); });
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3));
+  const l = new THREE.Line(g, mat); if (mat.isLineDashedMaterial) l.computeLineDistances(); return l;
+}
+function resample(pts, step = 0.5) {
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+    for (let k = 1; k <= n; k++) out.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]);
+  }
+  return out;
+}
+function buildJacket() {
+  if (jacket) { scene.remove(jacket); jacket.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+  D = draft(opts());
+  D.yD1 = D.yBL + 4; D.yD2 = D.yD1 + D.BD;
+  jacket = new THREE.Group(); scene.add(jacket);
+  const seamMat = new THREE.LineBasicMaterial({ color: 0x0a0b0e, transparent: true, opacity: 0.55 });
+  const stitchMat = new THREE.LineDashedMaterial({ color: 0x8b8f99, dashSize: 0.3, gapSize: 0.25 });
+  const dartMat = new THREE.LineBasicMaterial({ color: 0x0a0b0e, transparent: true, opacity: 0.7 });
+  const seams = new THREE.Group(); seams.name = "seams";
+  for (const side of [-1, 1]) {
+    for (const piece of ["front", "back"]) {
+      const m = new THREE.Mesh(pieceMesh(piece, side), piece === "front" ? mats.front : mats.back);
+      m.castShadow = m.receiveShadow = true; jacket.add(m);
+      const out = piece === "front" ? D.front.outline : D.back.outline;
+      let edge = resample(out.concat([out[0]]), 0.6);
+      if (piece === "front" && side < 0) edge = edge.filter(p => p[0] >= -0.01);
+      seams.add(seamLine(piece, side, edge, seamMat));
+    }
+    // darts (closed, so they read as seams)
+    const bd = D.back.dart, fd = D.front.dart, bs = D.front.bustDart;
+    seams.add(seamLine("back", side, resample([[bd[0][0], bd[0][1]], [bd[0][0], D.yWL], [bd[2][0], bd[2][1]]], 0.6), dartMat));
+    seams.add(seamLine("front", side, resample([[fd[0][0], fd[0][1]], [fd[0][0], D.yWL + D.BD], [fd[2][0], fd[2][1]]], 0.6), dartMat));
+    seams.add(seamLine("front", side, resample([[(bs[0][0] + bs[2][0]) / 2, D.yD1 - 0.01], bs[1]], 0.5), dartMat));
+    // hem topstitch
+    const hemY = D.yHem + D.BD;
+    seams.add(seamLine("front", side, resample([[side < 0 ? 0 : -D.o.ext + 0.5, hemY - 1.5], [D.front.fSideH, hemY - 1.5]], 0.4), stitchMat, 0.15));
+    seams.add(seamLine("back", side, resample([[D.back.cbHL - 0.2, D.yHem - 1.5], [D.back.bSideH, D.yHem - 1.5]], 0.4), stitchMat, 0.15));
+  }
+  jacket.add(seams);
+
+  // stand collar following the neckline
+  const necks = [];
+  for (const side of [-1, 1]) {
+    const b = D.necks.b.map(p => mapPoint(D, "back", p[0] + 0.05, p[1] + 0.05, side).p);
+    const fr = D.necks.f.map(p => mapPoint(D, "front", p[0] + 0.02, p[1] + 0.05, side).p).reverse();
+    necks.push(side < 0 ? b.concat(fr.slice(1)).reverse() : b.concat(fr.slice(1)));
+  }
+  const ring = necks[0].concat(necks[1].slice(1));
+  const ch = D.o.collarH, NV = 6, cpos = [], cidx = [], N = ring.length;
+  ring.forEach(p => {
+    const cx = 0, cz = Z_(p[1]), dx = p[0] - cx, dz = p[2] - cz, r = Math.hypot(dx, dz);
+    for (let j = 0; j <= NV; j++) {
+      const t = j / NV, h = ch * t, inward = 0.9 * t;
+      cpos.push(p[0] - dx / r * inward, p[1] + h, p[2] - dz / r * inward);
+    }
+  });
+  for (let i = 0; i < N - 1; i++) for (let j = 0; j < NV; j++) { const a = i * (NV + 1) + j, b2 = a + NV + 1; cidx.push(a, b2, a + 1, a + 1, b2, b2 + 1); }
+  const cg = new THREE.BufferGeometry(); cg.setAttribute("position", new THREE.Float32BufferAttribute(cpos, 3)); cg.setIndex(cidx); cg.computeVertexNormals();
+  const collar = new THREE.Mesh(cg, mats.collar); collar.castShadow = true; jacket.add(collar);
+  const topPts = []; for (let i = 0; i < N; i++) topPts.push(...cpos.slice((i * (NV + 1) + NV - 1) * 3, (i * (NV + 1) + NV - 1) * 3 + 3));
+  const tg = new THREE.BufferGeometry(); tg.setAttribute("position", new THREE.Float32BufferAttribute(topPts, 3));
+  const tl = new THREE.Line(tg, stitchMat); tl.computeLineDistances(); seams.add(tl);
+
+  // buttons on the overlapping (world +x) front
+  for (let k = 0; k < 5; k++) {
+    const y = D.front.fnd + 2 + k * ((D.yHL + D.BD - D.front.fnd - 4) / 4);
+    const btn = new THREE.Mesh(new THREE.SphereGeometry(0.75, 20, 12), mats.button);
+    btn.scale.set(1, 1, 0.45); btn.position.set(...mapPoint(D, "front", 0, y, 1, 0.75).p); btn.castShadow = true; jacket.add(btn);
+  }
+  seams.visible = view.seam;
+  render2D();
+}
+function applyFabric() {
+  const photo = view.fabric === "photo";
+  ["front", "back"].forEach(k => {
+    const m = mats[k];
+    m.map = photo ? mats.tex[k] : null; m.alphaTest = photo ? 0.5 : 0;
+    m.color.copy(photo ? new THREE.Color(0xffffff) : lin(FAB[view.fabric])); m.needsUpdate = true;
+  });
+  mats.collar.color.copy(lin(photo ? 0x7a1b22 : FAB[view.fabric]));
+  document.querySelectorAll("[data-fab]").forEach(b => b.setAttribute("aria-pressed", b.dataset.fab === view.fabric));
+}
+function init() {
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(2, Math.max(1.5, window.devicePixelRatio || 1)));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.setClearColor(0x000000, 0);
+  stage.insertBefore(renderer.domElement, stage.firstChild);
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(26, 1, 1, 3000);
+  controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.enablePan = false; controls.minDistance = 70; controls.maxDistance = 420; controls.maxPolarAngle = 1.75;
+  controls.target.set(0, 4, 0);
+  scene.add(new THREE.HemisphereLight(0xe9edf2, 0x3a3b3f, 0.65));
+  const key = new THREE.DirectionalLight(0xffffff, 1.25); key.position.set(-60, 120, 110);
+  key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0015; key.shadow.normalBias = 0.25; key.shadow.radius = 5;
+  Object.assign(key.shadow.camera, { left: -60, right: 60, top: 70, bottom: -90, near: 10, far: 500 });
+  scene.add(key);
+  const fill = new THREE.DirectionalLight(0xdde4ee, 0.45); fill.position.set(120, 30, 60); scene.add(fill);
+  const rim = new THREE.DirectionalLight(0xffffff, 0.6); rim.position.set(0, 70, -150); scene.add(rim);
+  const back = new THREE.DirectionalLight(0xffffff, 0.5); back.position.set(-40, 60, -120); scene.add(back);
+
+  const loader = new THREE.TextureLoader(), tex = {};
+  ["front", "back"].forEach(k => { tex[k] = loader.load(k === "front" ? "jacket-front.png" : "jacket-back.png"); tex[k].encoding = THREE.sRGBEncoding; tex[k].anisotropy = 8; });
+  mats = {
+    tex,
+    avatar: new THREE.MeshStandardMaterial({ color: 0x6b6e73, roughness: 0.75 }),
+    metal: new THREE.MeshStandardMaterial({ color: 0x9a9da3, roughness: 0.3, metalness: 0.9 }),
+    front: new THREE.MeshStandardMaterial({ color: FAB.navy, roughness: 0.9, side: THREE.DoubleSide }),
+    back: new THREE.MeshStandardMaterial({ color: FAB.navy, roughness: 0.9, side: THREE.DoubleSide }),
+    collar: new THREE.MeshStandardMaterial({ color: FAB.navy, roughness: 0.85, side: THREE.DoubleSide }),
+    button: new THREE.MeshStandardMaterial({ color: 0xb08d4a, roughness: 0.35, metalness: 0.85 }),
+  };
+  // avatar
+  const v0 = -30, v1 = 43, NU = 140, NV = 110, pos = [], idx = [];
+  for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) { const v = v0 + (v1 - v0) * j / NV; pos.push(...S((i / NU - 0.5) * circ(v), v, 0)); }
+  for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const a = j * (NU + 1) + i, b = a + NU + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+  const fg = new THREE.BufferGeometry(); fg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); fg.setIndex(idx); fg.computeVertexNormals();
+  const form = new THREE.Mesh(fg, mats.avatar); form.castShadow = form.receiveShadow = true; scene.add(form);
+  const capT = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2), mats.avatar);
+  capT.scale.set(A_(43), 1.6, B_(43)); capT.position.set(0, 43, Z_(43)); scene.add(capT);
+  const capB = new THREE.Mesh(new THREE.CircleGeometry(1, 48), mats.avatar);
+  capB.scale.set(A_(-30), B_(-30), 1); capB.rotation.x = Math.PI / 2; capB.position.set(0, -30, Z_(-30)); scene.add(capB);
+  const FLOOR = -64;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, -30 - FLOOR, 20), mats.metal); pole.position.y = (-30 + FLOOR) / 2; scene.add(pole);
+  for (let k = 0; k < 3; k++) { const leg = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.8, 22), mats.metal); leg.position.set(0, FLOOR + 0.4, 0); leg.rotation.y = k * Math.PI * 2 / 3; leg.translateZ(10); scene.add(leg); }
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(160, 64), new THREE.ShadowMaterial({ opacity: 0.32 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = FLOOR; floor.receiveShadow = true; scene.add(floor);
+  const grid = new THREE.GridHelper(240, 24, 0x6a6d73, 0x45474c); grid.position.y = FLOOR + 0.02; scene.add(grid);
+
+  buildJacket(); applyFabric();
+  setView(0.5); resize(); loop();
+}
+function setView(az, el = 0.14) {
+  const d = 250;
+  camera.position.set(d * Math.sin(az) * Math.cos(el), 4 + d * Math.sin(el), d * Math.cos(az) * Math.cos(el));
+  camera.lookAt(controls.target);
+}
+function resize() { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+
+// ---------- photo overlay ----------
+const w0 = new THREE.Vector3(), w1 = new THREE.Vector3();
+function placePhoto() {
+  const rf = $("refF"), rb = $("refB");
+  if (!view.photo) { rf.hidden = rb.hidden = true; $("refHint").hidden = true; return; }
+  const az = Math.atan2(camera.position.x, camera.position.z);
+  const front = Math.abs(az) < 0.2, backV = Math.abs(Math.abs(az) - Math.PI) < 0.2;
+  rf.hidden = !front; rb.hidden = !backV; $("refHint").hidden = front || backV;
+  if (!front && !backV) return;
+  const img = front ? rf : rb, c = front ? JK.front : JK.back, zf = front ? Z_(0) + B_(0) + 1.5 : Z_(0) - B_(0) - 1.5;
+  const H = stage.clientHeight, W = stage.clientWidth, sc = parseFloat($("pSc").value);
+  w0.set(0, 31, zf).project(camera); w1.set(0, 0, zf).project(camera);
+  const X0 = (w0.x + 1) / 2 * W, Y0 = (1 - w0.y) / 2 * H, pxcm = Math.abs((w0.y - w1.y) / 2 * H) / 31;
+  const iw = c.W / c.k * pxcm * sc, ih = c.H / c.k * pxcm * sc;
+  img.style.width = iw + "px"; img.style.height = ih + "px";
+  img.style.left = (X0 - c.cx / c.W * iw + parseFloat($("pX").value) * pxcm) + "px";
+  img.style.top = (Y0 - c.sy / c.H * ih - parseFloat($("pY").value) * pxcm) + "px";
+  img.style.opacity = $("pOp").value;
+}
+function loop() { controls.update(); renderer.render(scene, camera); placePhoto(); requestAnimationFrame(loop); }
+
+// ---------- 2D pattern window ----------
+function render2D() {
+  if (!D) return;
+  const o = D.o, m = 4, gap = 8;
+  const bw = Math.max(...D.back.outline.map(p => p[0]));
+  const fminX = -o.ext, fw = Math.max(...D.front.outline.map(p => p[0])) - fminX;
+  const top = -2 - m, bx = m, fxR = bx + bw + gap + fw;
+  const mB = p => [bx + p[0], p[1] - top], mF = p => [fxR - (p[0] - fminX), p[1] - top];
+  const colY = D.yHem + D.BD + 1 - top + 4 + o.collarH, mC = p => [bx + p[0], colY + p[1]];
+  const vw = fxR + m, vh = colY + 4;
+  const path = (pts, mp, close = true) => pts.map((p, i) => (i ? "L" : "M") + mp(p).map(g2).join(" ")).join("") + (close ? "Z" : "");
+  const pieceSVG = (pts, mp) => `<path d="${path(pts, mp)}" fill="#33353a" stroke="#c9ccd2" stroke-width="0.18" stroke-linejoin="round"/>`;
+  const dart = (pts, mp, close) => `<path d="${path(pts, mp, close)}" fill="none" stroke="var(--dart)" stroke-width="0.16"/>`;
+  const txt = (p, mp, s, sz = 2.2, w = 700) => { const a = mp(p); return `<text x="${g2(a[0])}" y="${g2(a[1])}" text-anchor="middle" font-size="${sz}" font-weight="${w}" fill="var(--vp-ink)" font-family="Noto Sans KR, sans-serif">${s}</text>`; };
+  const line = (y, x0, x1, mp, tag) => { const a = mp([x0, y]), b = mp([x1, y]); return `<line x1="${g2(a[0])}" y1="${g2(a[1])}" x2="${g2(b[0])}" y2="${g2(b[1])}" stroke="var(--vp-muted)" stroke-width="0.08" stroke-dasharray="0.6 0.4"/><text x="${g2(Math.min(a[0], b[0]) + 0.4)}" y="${g2(a[1] - 0.4)}" font-size="1" fill="var(--vp-muted)" font-family="IBM Plex Mono, monospace">${tag}</text>`; };
+  $("vp2d").innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${g2(vw)} ${g2(vh)}" preserveAspectRatio="xMidYMin meet" role="img" aria-label="재킷 뒷판, 앞판, 칼라 패턴">
+    <defs><pattern id="gr" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M5 0H0V5" fill="none" stroke="var(--vp-line)" stroke-width="0.08"/></pattern></defs>
+    <rect width="${g2(vw)}" height="${g2(vh)}" fill="url(#gr)"/>
+    ${pieceSVG(D.back.outline, mB)}${dart(D.back.dart, mB, true)}
+    ${line(D.yBL, 0.4, D.back.bb, mB, "BL")}${line(D.yWL, 1.6, D.back.bSideW, mB, "WL")}${line(D.yHL, D.back.cbHL, D.back.bSideH, mB, "HL")}
+    ${txt([D.back.bb * 0.4, D.yWL + 9], mB, "뒷판")}${txt([D.back.bb * 0.4, D.yWL + 11.2], mB, "2장", 1.3, 400)}
+    ${pieceSVG(D.front.outline, mF)}${dart(D.front.dart, mF, true)}${dart(D.front.bustDart, mF, false)}
+    ${line(D.yBL, 0, D.front.fb, mF, "BL")}${line(D.yWL + D.BD, 0, D.front.fSideW, mF, "WL")}${line(D.yHL + D.BD, 0, D.front.fSideH, mF, "HL")}
+    ${txt([D.front.fb * 0.32, D.yWL + D.BD + 9], mF, "앞판")}${txt([D.front.fb * 0.32, D.yWL + D.BD + 11.2], mF, "2장", 1.3, 400)}
+    ${pieceSVG(D.collar.outline, mC)}${txt([D.collar.cl * 0.45, -o.collarH * 0.4], mC, "칼라", 1.6)}
+  </svg>`;
+  $("sum2d").innerHTML = `가슴 <strong>${f((D.back.bb - 0.4 + D.front.fb) * 2)}</strong> · 허리 <strong>${f((D.back.bWaist + D.front.fWaist) * 2)}</strong> · 길이 <strong>${f(D.o.len)}</strong> cm`;
+}
+
+// ---------- UI ----------
+function labels() {
+  ids.forEach(k => $("o-" + k).textContent = f(parseFloat($(k).value)) + " cm");
+  $("oPOp").textContent = Math.round($("pOp").value * 100) + "%";
+  $("oPSc").textContent = Math.round($("pSc").value * 100) + "%";
+  $("oPX").textContent = f(parseFloat($("pX").value)) + " cm";
+  $("oPY").textContent = f(parseFloat($("pY").value)) + " cm";
+}
+let pending = 0;
+ids.forEach(k => $(k).addEventListener("input", () => { labels(); cancelAnimationFrame(pending); pending = requestAnimationFrame(() => scene && buildJacket()); }));
+["pOp", "pSc", "pX", "pY"].forEach(k => $(k).addEventListener("input", labels));
+document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => setView(parseFloat(b.dataset.view), view.photo ? 0 : 0.14)));
+$("tSeam").addEventListener("click", () => { view.seam = !view.seam; $("tSeam").setAttribute("aria-pressed", view.seam); const s = jacket && jacket.getObjectByName("seams"); if (s) s.visible = view.seam; });
+$("tPhoto").addEventListener("click", () => {
+  view.photo = !view.photo; $("tPhoto").setAttribute("aria-pressed", view.photo);
+  if (view.photo && camera) { const az = Math.atan2(camera.position.x, camera.position.z); setView(Math.abs(az) > Math.PI / 2 ? Math.PI : 0, 0); }
+});
+document.querySelectorAll("[data-fab]").forEach(b => b.addEventListener("click", () => { view.fabric = b.dataset.fab; if (mats) applyFabric(); }));
+window.addEventListener("resize", () => renderer && resize());
+labels();
+try { if (!window.THREE || !THREE.OrbitControls) throw new Error("3D 라이브러리를 불러오지 못했어요."); init(); }
+catch (e) { stage.innerHTML = `<p class="err">3D 화면을 띄우지 못했어요. 새로고침해 보세요. (${e.message})</p>`; D = draft(opts()); D.yD1 = D.yBL + 4; D.yD2 = D.yD1 + D.BD; render2D(); }
+</script>
