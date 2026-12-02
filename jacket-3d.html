@@ -106,7 +106,7 @@ h2 { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; colo
         <img id="refB" class="ref" src="jacket-back.png" alt="뒤 참고 사진" hidden>
         <p class="hint" id="refHint" hidden>사진은 앞모습과 뒷모습에서 겹쳐 보여요. 「앞」이나 「뒤」를 눌러주세요.</p>
       </div>
-      <div class="foot"><span>드래그 회전 · 휠/핀치 확대</span><span>마네킹에 팔이 없어서 소매가 빈 채로 늘어져요</span></div>
+      <div class="foot"><span>드래그 회전 · 휠/핀치 확대</span><span>아바타는 팔을 살짝 벌린 A자 자세예요</span></div>
     </div>
   </section>
 
@@ -560,54 +560,82 @@ function resampleClosed(pts, n) {
     const t = (d - L[i - 1]) / ((L[i] - L[i - 1]) || 1); out.push([0, 1, 2].map(c => pts[i - 1][c] + (pts[i][c] - pts[i - 1][c]) * t)); }
   return out;
 }
+// ---------- arms: the avatar stands in a slight A-pose, like a CAD default avatar ----------
+const ARM = { jx: 15.9, jv: 27.0, up: 28, fore: 24, a1: 17 * Math.PI / 180, a2: 7 * Math.PI / 180 };
+const armR = natural([0, 6, 14, 27, 34, 46, 52], [4.3, 4.2, 4.15, 3.45, 3.7, 2.9, 2.6]);   // upper arm ≈ 26cm round, wrist ≈ 16cm
+const ARMS = {};
+function armPath(side) {
+  if (ARMS[side]) return ARMS[side];
+  const J = new THREE.Vector3(side * ARM.jx, ARM.jv, Z_(ARM.jv) - 0.4);
+  const d1 = new THREE.Vector3(side * Math.sin(ARM.a1), -Math.cos(ARM.a1), 0.03).normalize();
+  const E = J.clone().addScaledVector(d1, ARM.up);
+  const d2 = new THREE.Vector3(side * Math.sin(ARM.a2), -Math.cos(ARM.a2), 0.24).normalize();
+  const W = E.clone().addScaledVector(d2, ARM.fore);
+  const curve = new THREE.CatmullRomCurve3([J, J.clone().addScaledVector(d1, ARM.up * 0.5), E, E.clone().addScaledVector(d2, ARM.fore * 0.5), W]);
+  return (ARMS[side] = { curve, J, E, W, d2, len: curve.getLength() });
+}
+function armFrame(side, s) {
+  const A = armPath(side), u = Math.min(1, Math.max(0, s / A.len));
+  const P = A.curve.getPointAt(u), T = A.curve.getTangentAt(u);
+  if (s > A.len) P.addScaledVector(A.d2, s - A.len);
+  const fwd = new THREE.Vector3(0, 0, 1).addScaledVector(T, -T.z).normalize();
+  const out = new THREE.Vector3().crossVectors(T, fwd).normalize(); if (out.x * side < 0) out.negate();
+  return { P, T, fwd, out };
+}
+function buildArm(side, mat) {
+  const A = armPath(side), NS = 70, NAr = 32, pos = [], idx = [];
+  for (let j = 0; j <= NS; j++) {
+    const s = A.len * j / NS, F = armFrame(side, s), r = armR(s);
+    for (let i = 0; i <= NAr; i++) { const al = 2 * Math.PI * i / NAr;
+      pos.push(F.P.x + r * (Math.cos(al) * F.out.x + Math.sin(al) * F.fwd.x), F.P.y + r * (Math.cos(al) * F.out.y + Math.sin(al) * F.fwd.y), F.P.z + r * (Math.cos(al) * F.out.z + Math.sin(al) * F.fwd.z)); }
+  }
+  for (let j = 0; j < NS; j++) for (let i = 0; i < NAr; i++) { const a = j * (NAr + 1) + i, b = a + NAr + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const grp = new THREE.Group(), arm = new THREE.Mesh(g, mat); arm.castShadow = arm.receiveShadow = true; grp.add(arm);
+  const wrist = new THREE.Mesh(new THREE.SphereGeometry(armR(A.len), 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), mat);   // dress-form arm: rounded end, no hand
+  wrist.position.copy(A.W); wrist.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), A.d2); wrist.castShadow = true; grp.add(wrist);
+  return grp;
+}
+
+// ---------- sleeves in 3D: cap sewn into the armhole, the tube worn on the arm with its ease hanging underneath ----------
 function sleeveRings(side, SLV) {
   const fA = D.arms.f.slice().reverse(), bA = D.arms.b;                 // underarm → front → shoulder point → back → underarm
   const raw = fA.map(p => mapPoint(D, "front", p[0] - 0.05, p[1] + 0.02, side, 0.05).p)
     .concat(bA.slice(1).map(p => mapPoint(D, "back", p[0] - 0.05, p[1] + 0.02, side, 0.05).p)).filter(q => q.every(Number.isFinite));
   const loop = resampleClosed(raw, NA);
   const cs = [0, 1, 2].map(c => loop.reduce((s, p) => s + p[c], 0) / NA);
-  const under = loop[0], vB = under[1] - 2.5, L = SLV.SL - SLV.ch, NL = 54, NK = 12;
-  const sideAt = v => Math.abs(GP(circ(Math.max(-29, v)) / 4, Math.max(-29, v), 0)[0]);
-  const centers = [], radii = [], flat = [];
-  for (let j = 0; j <= NL; j++) {
-    const s = L * j / NL, v = vB - s, y = SLV.ch + s, r = (SLV.Bx(y) - SLV.Fx(y)) * 2 / (2 * Math.PI);
-    const fl = sstep(0, 14, s);                                          // empty sleeve: round at the cap, flat below
-    const restX = sideAt(v) + 0.9 + (1 - fl) * r * 0.6;                    // lies against the jacket side
-    const x = Math.max(restX, (Math.abs(cs[0]) + 1.0) * (1 - fl) + restX * fl);
-    centers.push([side * (x + 0.35 * Math.sin(s * 0.19)), v, cs[2] + 1.2 * Math.sin(s * 0.05) + 1.6 * (s / L)]);
-    radii.push(r); flat.push(fl);
-  }
-  for (let pass = 0; pass < 4; pass++) for (let j = 1; j < NL; j++) centers[j][0] = (centers[j - 1][0] + 2 * centers[j][0] + centers[j + 1][0]) / 4;
-  const sElbow = (SLV.ye - SLV.ch);
-  const ring = (j, y) => {
-    const c = centers[j], a = centers[Math.max(0, j - 1)], b = centers[Math.min(NL, j + 1)], s = L * j / NL;
-    const T = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
-    const tw = 0.22 * Math.sin(s * 0.07 + 0.5) * flat[j];                  // a slight twist as it hangs
-    const fwd = new THREE.Vector3(side * Math.sin(tw), 0, Math.cos(tw)).addScaledVector(T, -T.z).normalize();
-    const out = new THREE.Vector3().crossVectors(T, fwd).normalize(); if (out.x * side < 0) out.negate();
-    const r = radii[j], fl = flat[j];
-    const rx = r * 0.92 * (1 - fl) + 0.75 * fl, rz = r * 1.08 * (1 - fl) + (Math.PI * r / 2) * 0.93 * fl, pts = [];
-    const elbow = Math.exp(-((s - sElbow) ** 2) / 30);
+  const A = armPath(side), sB = 8, L = SLV.SL - SLV.ch, NL = 54, NK = 14;
+  const sOf = y => sB + (y - SLV.ch) * Math.min(1.02, (A.len - sB + 1) / L);
+  const ring = y => {
+    const s = sOf(y), F = armFrame(side, s), rs = (SLV.Bx(y) - SLV.Fx(y)) * 2 / (2 * Math.PI), ra = armR(Math.min(s, A.len));
+    const down = new THREE.Vector3(0, -1, 0).addScaledVector(F.T, F.T.y).normalize();
+    const c = F.P.clone().addScaledVector(down, Math.max(0, rs - ra - 0.25) * 0.85);      // cloth rests on top of the arm
+    const elbow = Math.exp(-((s - ARM.up) ** 2) / 22), pts = [];
     for (let i = 0; i < NA; i++) {
       const al = 2 * Math.PI * i / NA;
-      const ripple = fl * (0.45 * Math.sin(s * 0.42 + al * 2 + 0.8) + 0.25 * Math.sin(s * 0.9 + al * 3)) * (0.5 + elbow);
-      const ox = -Math.cos(al) * (rx + ripple * Math.abs(Math.cos(al)) * 0.6), oz = Math.sin(al) * (rz + ripple * 0.35);
-      pts.push([c[0] + ox * out.x + oz * fwd.x, c[1] + ox * out.y + oz * fwd.y + elbow * fl * 0.5 * Math.sin(al * 2), c[2] + ox * out.z + oz * fwd.z]);
+      const fold = elbow * 0.35 * Math.max(0, Math.sin(al)) * Math.sin(al * 4 + s * 0.6) + 0.08 * Math.sin(al * 3 + s * 0.35);
+      const rx = rs * 0.97 + fold, rz = rs * 1.03 + fold;
+      const ox = -Math.cos(al) * rx, oz = Math.sin(al) * rz;
+      pts.push([c.x + ox * F.out.x + oz * F.fwd.x, c.y + ox * F.out.y + oz * F.fwd.y, c.z + ox * F.out.z + oz * F.fwd.z]);
     }
-    return { pts, y };
+    return { pts, y, c: [c.x, c.y, c.z] };
   };
-  const rings = [];
-  const bic = ring(0, SLV.ch);
-  for (let k = 0; k < NK; k++) {                                        // sleeve cap: armhole → biceps, with a soft head roll
-    const t = k / NK, sm = t * t * (3 - 2 * t), cc = [0, 1, 2].map(c => cs[c] * (1 - sm) + centers[0][c] * sm), pts = [];
+  const rings = [], bic = ring(SLV.ch);
+  for (let k = 0; k < NK; k++) {                                        // sleeve cap: armhole → upper arm, with a soft head roll
+    const t = k / NK, sm = t * t * (3 - 2 * t), cc = [0, 1, 2].map(c => cs[c] * (1 - sm) + bic.c[c] * sm), pts = [];
     for (let i = 0; i < NA; i++) {
       const al = 2 * Math.PI * i / NA, p = [0, 1, 2].map(c => loop[i][c] * (1 - sm) + bic.pts[i][c] * sm);
-      const n = [p[0] - cc[0], p[1] - cc[1], p[2] - cc[2]], nl = Math.hypot(...n) || 1, puff = 0.7 * Math.sin(Math.PI * t) * (1 - Math.cos(al)) / 2;
-      pts.push(p.map((v, c) => v + n[c] / nl * puff));
+      const n = [p[0] - cc[0], p[1] - cc[1], p[2] - cc[2]], nl = Math.hypot(...n) || 1, puff = 1.1 * Math.sin(Math.PI * t) * (1 - Math.cos(al)) / 2;
+      let q = p.map((v, c) => v + n[c] / nl * puff);
+      for (let ss = 0; ss <= 14; ss += 1) {                               // never let the arm show through the cap
+        const P = armPath(side).curve.getPointAt(ss / armPath(side).len), dv = [q[0] - P.x, q[1] - P.y, q[2] - P.z], dl = Math.hypot(...dv), need = armR(ss) + 0.5;
+        if (dl < need) q = [P.x + dv[0] / dl * need, P.y + dv[1] / dl * need, P.z + dv[2] / dl * need];
+      }
+      pts.push(q);
     }
     rings.push({ pts, y: SLV.ch * t });
   }
-  for (let j = 0; j <= NL; j++) rings.push(ring(j, SLV.ch + L * j / NL));
+  for (let j = 0; j <= NL; j++) rings.push(ring(SLV.ch + L * j / NL));
   return rings;
 }
 function sleeveMesh(side, rings, SLV, half) {
@@ -759,6 +787,7 @@ function init() {
   for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const a = j * (NU + 1) + i, b = a + NU + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
   const fg = new THREE.BufferGeometry(); fg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); fg.setIndex(idx); fg.computeVertexNormals();
   const form = new THREE.Mesh(fg, mats.avatar); form.castShadow = form.receiveShadow = true; scene.add(form);
+  scene.add(buildArm(-1, mats.avatar), buildArm(1, mats.avatar));
   const capT = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2), mats.avatar);
   capT.scale.set(A_(43), 1.6, B_(43)); capT.position.set(0, 43, Z_(43)); scene.add(capT);
   const capB = new THREE.Mesh(new THREE.CircleGeometry(1, 48), mats.avatar);
@@ -774,7 +803,7 @@ function init() {
   setView(0.5); resize(); loop();
 }
 function setView(az, el = 0.14) {
-  const d = 250;
+  const d = 275;
   camera.position.set(d * Math.sin(az) * Math.cos(el), 4 + d * Math.sin(el), d * Math.cos(az) * Math.cos(el));
   camera.lookAt(controls.target);
 }
